@@ -2,7 +2,7 @@
 
 Appli qui lit la glycémie d'un capteur, **prévoit les 2 prochaines heures**, prévient avant une hypo ou un pic, compte les glucides d'un repas pris en photo et prépare un rapport pour le médecin. Mo est l'assistant qui parle à la personne.
 
-Ce README sert surtout à **qui construit le module chat** : comment marche le backend, et comment lire toutes les données depuis le chatbot.
+Le chat de Mo est branché : voir [Le chat de Mo](#le-chat-de-mo). La suite du README explique comment marche le backend et quelles données le chat lit.
 
 ## Les briques
 
@@ -23,7 +23,7 @@ Capteur Libre ─► appli Libre ─► cloud Abbott ─► LibreLinkUp ─┐ t
          │ règles de Mo : quand prévenir, quoi dire, quand orienter vers le médecin │
          └──────────────────────────────────────────────────────────────────────────┘
                  ▲ HTTP / JSON                         ▲ HTTP / JSON
-               Front (app/)                     Module chat (à construire)
+               Front (app/)                     Chat de Mo (POST /users/{id}/chat)
 ```
 
 Le chatbot **n'accède jamais à la base ni aux modèles directement** : il appelle l'API HTTP, comme le front. Toutes les données ci-dessous sont des `GET` en JSON, sans authentification (hackathon).
@@ -162,6 +162,20 @@ Les routes `/users/...` donnent l'heure **locale** (Europe/Paris) **sans fuseau*
 `in_range` = 70 à 180 mg/dL, `high` = 180 à 250, `very_high` = au-dessus de 250, `low` = 54 à 70, `very_low` = sous 54. `gmi_pct` estime l'hémoglobine glyquée (HbA1c). `personal_pattern` décrit le créneau à risque habituel quand il y a assez d'historique.
 
 Erreurs : `404` personne ou repas inconnu, `409` repas déjà confirmé, `422` corps invalide, `502` capteur ou analyse de repas indisponible. Le champ `detail` est une phrase en français.
+
+## Le chat de Mo
+
+L'onglet Mo de l'app (`app/src/screens/hub/Mo.tsx`) envoie la conversation à `POST /users/{id}/chat` ; le backend répond avec Claude, qui lit les vraies données (état actuel collé à chaque message + outils `get_glucose`, `get_meals`, `get_notifications`, `get_report`, `log_meal`). Si le backend ne répond pas, l'app reprend ses réponses écrites à l'avance : la démo ne casse pas.
+
+- Code : `backend/glyco/chat.py` (boucle d'outils), `backend/glyco/routes/chat.py` (route), prompt de Mo dans `backend/glyco/prompts/mo_chat.md` (à modifier pour changer son ton ou ses règles).
+- Accès à Claude, dans `.env` à la racine : passerelle Qovery `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` (Coding key en local, App key une fois déployé) et `MO_MODEL=claude-sonnet`. Ou une clé Anthropic `ANTHROPIC_API_KEY`.
+- Front : `VITE_API_URL` (défaut `http://localhost:8000`) et `VITE_MO_USER` (défaut `me`, la personne au capteur ; `demo` pour le replay).
+
+```bash
+curl -X POST localhost:8000/users/me/chat -H 'content-type: application/json' \
+  -d '{"messages":[{"from":"me","text":"ça va comment ?"}]}'
+# {"reply": "Tu es à 94 mg/dL et stable, tout va bien. 👌 …", "tools_used": []}
+```
 
 ## Brancher le chatbot : la méthode conseillée
 

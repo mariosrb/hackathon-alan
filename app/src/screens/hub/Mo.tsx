@@ -13,6 +13,7 @@ const SEED: ChatMsg[] = [
   { from: 'me', text: Q210 },
   { from: 'mo', text: MO_ANSWERS[Q210] },
 ];
+const SEED_TEXTS = new Set(SEED.map((m) => m.text));
 
 // Suggestions : libellé affiché → question envoyée à Mo
 const CHIPS = [
@@ -24,6 +25,24 @@ const answerFor = (text: string) => {
   const chip = CHIPS.find((c) => c.label === text);
   return MO_ANSWERS[chip ? chip.q : text] ?? MO_DEFAULT;
 };
+
+// Real Mo: backend /users/{id}/chat (Claude + live glucose). Scripted answers stay as fallback
+// so the demo keeps working if the backend is down.
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+const MO_USER = import.meta.env.VITE_MO_USER ?? 'me';
+const CHAT_TIMEOUT_MS = 30_000;
+
+async function askMo(history: ChatMsg[]): Promise<string> {
+  const res = await fetch(`${API_URL}/users/${MO_USER}/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ messages: history }),
+    signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`chat ${res.status}`);
+  const data: { reply: string } = await res.json();
+  return data.reply;
+}
 
 const moBubble: CSSProperties = {
   backgroundColor: '#F1F1FE', borderBottomLeftRadius: '6px', borderBottomRightRadius: '20px', borderTopLeftRadius: '20px', borderTopRightRadius: '20px',
@@ -110,16 +129,24 @@ export default function Mo({ nav }: { nav: Nav }) {
 
   useEffect(() => () => recRef.current?.stop(), []);
 
-  const send = (text: string) => {
+  const send = async (text: string) => {
     const t = text.trim();
     if (!t || typing) return;
     setDraft('');
-    nav.set((s) => ({ chat: [...(s.chat.length ? s.chat : SEED), { from: 'me', text: t }] }));
+    const base = nav.state.chat.length ? nav.state.chat : SEED;
+    const next: ChatMsg[] = [...base, { from: 'me', text: t }];
+    nav.set({ chat: next });
     setTyping(true);
-    window.setTimeout(() => {
-      nav.set((s) => ({ chat: [...(s.chat.length ? s.chat : SEED), { from: 'mo', text: answerFor(t) }] }));
-      setTyping(false);
-    }, 900);
+    // The scripted SEED exchange is not sent: Mo would treat its made-up numbers as real
+    const history = next.filter((m) => !SEED_TEXTS.has(m.text));
+    let reply: string;
+    try {
+      reply = await askMo(history);
+    } catch {
+      reply = answerFor(t);
+    }
+    nav.set((s) => ({ chat: [...(s.chat.length ? s.chat : SEED), { from: 'mo', text: reply }] }));
+    setTyping(false);
   };
 
   const mic = () => {
