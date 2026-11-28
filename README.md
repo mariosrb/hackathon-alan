@@ -11,6 +11,7 @@ Le chat de Mo est branché : voir [Le chat de Mo](#le-chat-de-mo). La suite du R
 | `app/` | L'app : web app et **app iOS** (Capacitor), branchée sur le backend | [app/README.md](app/README.md) |
 | `backend/` | API FastAPI « Glyco » : capteur, prévision, alertes de Mo, repas, rapport médecin | [backend/README.md](backend/README.md) |
 | `meal/` | Photo de repas → aliments, grammes, glucides (table CIQUAL de l'ANSES), monté dans le backend | [meal/README.md](meal/README.md) |
+| `scan/` | Code-barres → vert / jaune / rouge pour la glycémie (Open Food Facts), monté dans le backend : `GET /products/{barcode}` | [scan/README.md](scan/README.md) |
 | `app/` | Prototype cliquable « Mon diabète » (React + Vite), écran de chat avec Mo | [app/README.md](app/README.md) |
 | `ml/` | Entraînement et expériences des modèles de prévision | |
 | `presentation/` | Graphiques et chiffres du pitch | [presentation/README.md](presentation/README.md) |

@@ -7,5 +7,6 @@
 !backend/models
 !backend/demo_data
 !meal
+!scan
 **/__pycache__
 meal/data/private

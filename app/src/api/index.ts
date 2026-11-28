@@ -4,4 +4,5 @@ export { ApiError, serverUrl, setServerUrl } from './client';
 export { glyco, type ConnectOptions } from './glyco';
 export { meals } from './meals';
 export { chat } from './chat';
+export { products, type ScannedProduct, type ProductColor } from './products';
 export type * from './types';

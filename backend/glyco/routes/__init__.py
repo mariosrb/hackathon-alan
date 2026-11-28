@@ -5,7 +5,7 @@ logic in a service method (or its own module), then add the router to ROUTERS be
 the service with `Depends(get_service)`; an unknown user raises `UserNotFound`, which the app
 turns into a 404 for every route.
 """
-from . import chat, demo, meals, sensor, system, users
+from . import chat, demo, meals, scan, sensor, system, users
 
 ROUTERS = [
     chat.router,         # /users/{id}/chat : Mo's chat (Claude + live data)
@@ -13,6 +13,7 @@ ROUTERS = [
     users.router,        # /users, /users/{id}/status|forecast|glucose|readings|events|report
     meals.router,        # /users/{id}/meals (list, manual entry, photo confirmation)
     meals.photo_router,  # /meals/... : photo analysis and corrections, from ../meal
+    scan.router,         # /products/{barcode} : scan tab, from ../scan
     sensor.router,       # /session/connect, /sync
     demo.router,         # /demo/replay
 ]
