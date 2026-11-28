@@ -10,9 +10,11 @@ Claude is reached through the Anthropic SDK, configured by env (repo-root .env i
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
+import tempfile
 from pathlib import Path
 from typing import Callable, Literal
 
@@ -204,6 +206,8 @@ class MoChat:
 
     def reply(self, user_id: str, history: list[dict], first_name: str | None = None) -> dict:
         self.service.user(user_id)  # 404 before calling Claude
+        if not (os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN")) or os.getenv("GLYCO_LLM") == "agent_sdk":
+            return asyncio.run(self._reply_agent_sdk(user_id, history, first_name))
         messages = self._to_api_messages(user_id, history, first_name)
         handlers = self._tool_handlers(user_id)
         used: list[str] = []
@@ -241,3 +245,59 @@ class MoChat:
 
         return self._answer(tr("Je me suis un peu perdu dans tes données.\n\nTu peux reformuler ta question ?",
                                "I got a little lost in your data.\n\nCould you rephrase your question?"), used)
+
+    # --- Claude Agent SDK (local Claude Code login, no API key) -------------------------------------
+
+    async def _reply_agent_sdk(self, user_id: str, history: list[dict], first_name: str | None) -> dict:
+        """Same conversation through the local Claude Code CLI; the tools run in-process as an MCP server."""
+        from claude_agent_sdk import (AssistantMessage, ClaudeAgentOptions, ClaudeSDKClient, ClaudeSDKError,
+                                      ResultMessage, ToolUseBlock, create_sdk_mcp_server, tool)
+
+        msgs = self._to_api_messages(user_id, history, first_name)
+        me, mo = tr("La personne", "The person"), "Mo"
+        lines = []
+        for m in msgs:
+            text = "\n".join(c["text"] for c in m["content"] if c.get("type") == "text")
+            lines.append(f"{me if m['role'] == 'user' else mo}: {text}")
+        prompt = (tr("Conversation jusqu'ici. Réponds au dernier message de la personne, en tant que Mo.",
+                     "Conversation so far. Answer the person's last message, as Mo.") + "\n\n" + "\n\n".join(lines))
+
+        handlers = self._tool_handlers(user_id)
+        defs = TOOLS_EN if lang() == "en" else TOOLS
+        used: list[str] = []
+
+        def make(d: dict):
+            async def run(args: dict):
+                try:
+                    out = clean(handlers[d["name"]](args or {}))
+                    return {"content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}]}
+                except Exception as e:
+                    log.exception("chat tool %s failed", d["name"])
+                    return {"content": [{"type": "text", "text": f"Error: {e}"}], "is_error": True}
+            return tool(d["name"], d["description"], d["input_schema"])(run)
+
+        server = create_sdk_mcp_server(name="mo", version="1.0.0", tools=[make(d) for d in defs])
+        system = (self.system_en if lang() == "en" else self.system)[0]["text"]
+        options = ClaudeAgentOptions(
+            system_prompt=system, model=os.getenv("MO_MODEL") or DIRECT_API_MODEL, tools=[], setting_sources=[],
+            mcp_servers={"mo": server}, strict_mcp_config=True, max_turns=MAX_TOOL_ROUNDS + 1,
+            allowed_tools=[f"mcp__mo__{d['name']}" for d in defs], permission_mode="bypassPermissions",
+            cwd=tempfile.gettempdir(), extra_args={"no-session-persistence": None},
+        )
+        result = None
+        try:
+            async with ClaudeSDKClient(options=options) as client:
+                await client.query(prompt)
+                async for message in client.receive_response():
+                    if isinstance(message, AssistantMessage):
+                        used += [b.name.removeprefix("mcp__mo__") for b in message.content if isinstance(b, ToolUseBlock)]
+                    elif isinstance(message, ResultMessage):
+                        result = message
+        except (ClaudeSDKError, OSError) as e:
+            log.error("Mo chat (agent SDK): %s", e)
+            raise ChatUnavailable(tr("Je n'arrive pas à joindre mon cerveau (Claude) pour l'instant.",
+                                     "I can't reach my brain (Claude) right now.")) from e
+        text = (result.result or "").strip() if result and not result.is_error else ""
+        if not text:
+            raise ChatUnavailable(tr("Claude n'a pas répondu.", "Claude didn't answer."))
+        return self._answer(text, used)
