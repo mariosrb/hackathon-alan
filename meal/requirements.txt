@@ -1,0 +1,15 @@
+# Meal photo feature (python >= 3.11)
+anthropic
+claude-agent-sdk
+fastapi
+uvicorn[standard]
+python-multipart
+pillow
+pydantic
+rapidfuzz
+# tests
+pytest
+httpx
+# only to rebuild data/ciqual_2020.csv
+pandas
+xlrd
