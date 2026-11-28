@@ -52,6 +52,7 @@ import Photo from './screens/Photo';
 import PhotoConfirm from './screens/PhotoConfirm';
 import PhotoResultat from './screens/PhotoResultat';
 import Hub from './screens/Hub';
+import Medecin from './screens/Medecin';
 import BackendPanel from './components/BackendPanel';
 
 export default function App() {
@@ -125,6 +126,7 @@ export default function App() {
       case 'photo-confirm': return <PhotoConfirm nav={nav} />;
       case 'photo-resultat': return <PhotoResultat nav={nav} />;
       case 'hub': return <Hub nav={nav} />;
+      case 'medecin': return <Medecin nav={nav} />;
     }
   })();
 

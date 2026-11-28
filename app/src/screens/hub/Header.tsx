@@ -1,7 +1,8 @@
 // En-tête du hub : barre d'état sur dégradé pêche + bouton retour + grand titre.
+import type { ReactNode } from 'react';
 import { BackIcon, FONT, StatusBar } from '../../ui';
 
-export default function Header({ title, onBack, small }: { title: string; onBack: () => void; small?: boolean }) {
+export default function Header({ title, onBack, small, right }: { title: string; onBack: () => void; small?: boolean; right?: ReactNode }) {
   return (
     <div style={{ backgroundImage: 'linear-gradient(in oklab 180deg, #FBE3CC 0%, #FFFFFF 100%)', display: 'flex', flexDirection: 'column', flexShrink: 0, paddingBottom: '6px' }}>
       <StatusBar />
@@ -17,7 +18,8 @@ export default function Header({ title, onBack, small }: { title: string; onBack
         >
           <BackIcon />
         </button>
-        <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: small ? '22px' : '24px', fontWeight: 800, lineHeight: small ? '28px' : '30px' }}>{title}</div>
+        <div style={{ color: '#2B2B3A', flexGrow: 1, fontFamily: FONT, fontSize: small ? '22px' : '24px', fontWeight: 800, lineHeight: small ? '28px' : '30px' }}>{title}</div>
+        {right}
       </div>
     </div>
   );

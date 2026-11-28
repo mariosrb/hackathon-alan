@@ -113,3 +113,19 @@ export type MealOutcome = {
   predicted_peak_time: string | null;
   status: 'ok' | 'en-cours';
 };
+
+// Parler à un médecin Alan (backend/glyco/doctor.py)
+export type DoctorSummary = {
+  days_with_data: number | null; sensor_coverage_pct: number | null;
+  in_range_pct: number | null; below_70_pct: number | null; above_180_pct: number | null;
+  mean_mgdl: number | null; gmi_pct: number | null; cv_pct: number | null;
+  lows: number | null; severe_lows: number | null; meals: number; mo_alerts: number;
+};
+export type DoctorMessage = { ts: string; sender: 'me' | 'doctor'; text: string; share_id: string | null };
+export type DoctorTeam = { name: string; title: string };
+export type DoctorState = {
+  preview: { days: number; what: string[]; summary: DoctorSummary; team: DoctorTeam };
+  share: { share_id: string; shared_at: string } | null;
+  messages: DoctorMessage[];
+};
+export type DoctorShare = { share_id: string; shared_at: string; summary: DoctorSummary; team: DoctorTeam; messages: DoctorMessage[] };

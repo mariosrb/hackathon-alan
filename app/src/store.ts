@@ -15,7 +15,8 @@ export type Screen =
   | 'photo' // 10 · Appareil photo
   | 'photo-confirm' // 11 · Mo confirme le repas
   | 'photo-resultat' // 12 · Résultat repas + diabète
-  | 'hub'; // 13-16 · Mon diabète (onglets Aujourd'hui, Parcours, Repas, Mo)
+  | 'hub' // 13-16 · Mon diabète (onglets Aujourd'hui, Parcours, Repas, Mo)
+  | 'medecin'; // 17 · Parler à un médecin Alan (partage des données, puis messagerie)
 
 export type HubTab = 'aujourdhui' | 'parcours' | 'repas' | 'mo';
 
