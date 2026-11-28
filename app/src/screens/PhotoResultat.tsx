@@ -78,7 +78,7 @@ export default function PhotoResultat({ nav }: ScreenProps) {
           <Img src={IMG.moAvatar} w={52} h={52} />
         )}
         <div style={{ display: 'flex', flexBasis: '0%', flexDirection: 'column', flexGrow: 1, gap: '2px' }}>
-          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '19px', fontWeight: 800, lineHeight: '24px' }}>{meal.dish_name}</div>
+          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '19px', fontWeight: 800, lineHeight: '24px' }}>{(lang() === 'en' && meal.dish_name_en) || meal.dish_name}</div>
           <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>
             {when}{kcal.value ? t(` · environ ${Math.round(kcal.value / 10) * 10} kcal`, ` · about ${Math.round(kcal.value / 10) * 10} kcal`) : ''}
           </div>
@@ -159,7 +159,7 @@ function explainMeal(meal: MealDraft, peak: number | null, peakTime: string | nu
   if (carbs < 15) return t(`Ce repas contient très peu de glucides (≈ ${carbs} g) : ta glycémie devrait à peine bouger.`, `This meal has very few carbs (≈ ${carbs} g): your glucose should barely move.`);
   const items = [...(meal.items ?? [])].filter((i) => (i.nutrients?.carbs_g ?? 0) > 0).sort((a, b) => (b.nutrients.carbs_g ?? 0) - (a.nutrients.carbs_g ?? 0));
   const main = items[0];
-  const source = main && (main.nutrients.carbs_g ?? 0) >= carbs * 0.5 ? t(`, surtout dans ${main.name.toLowerCase()}`, `, mostly in ${main.name.toLowerCase()}`) : '';
+  const source = main && (main.nutrients.carbs_g ?? 0) >= carbs * 0.5 ? t(`, surtout dans ${main.name.toLowerCase()}`, `, mostly in ${(main.name_en || main.name).toLowerCase()}`) : '';
   const rise = peak && peakTime
     ? t(` Ta glycémie va monter${start ? ` de ${start}` : ''} vers ${peak} vers ${hm(peakTime)}, puis redescendre.`, ` Your glucose will rise${start ? ` from ${start}` : ''} to about ${peak} around ${hm(peakTime)}, then come back down.`)
     : t(' Ta glycémie va monter un peu, puis redescendre.', ' Your glucose will rise a little, then come back down.');

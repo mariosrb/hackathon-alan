@@ -1,6 +1,6 @@
 // 13-16 · Mon diabète : hub à onglets (Aujourd'hui, Mon guide, Repas, Mo)
 import type { ScreenProps } from '../store';
-import { FONT, ScreenRoot } from '../ui';
+import { FlagSwitch, FONT, ScreenRoot } from '../ui';
 import Header from './hub/Header';
 import TabBar from './hub/TabBar';
 import Aujourdhui from './hub/Aujourdhui';
@@ -15,7 +15,7 @@ export default function Hub({ nav }: ScreenProps) {
   const tab = nav.state.hubTab;
   return (
     <ScreenRoot>
-      <Header title={titles()[tab]} small={tab === 'mo'} onBack={() => nav.go('today')} right={tab === 'mo' ? <DoctorButton onClick={() => nav.go('medecin')} /> : undefined} />
+      <Header title={titles()[tab]} small={tab === 'mo'} onBack={() => nav.go('today')} right={tab === 'mo' ? <DoctorButton onClick={() => nav.go('medecin')} /> : tab === 'aujourdhui' ? <FlagSwitch /> : undefined} />
       {tab === 'aujourdhui' && <Aujourdhui nav={nav} />}
       {tab === 'parcours' && <Guide nav={nav} />}
       {tab === 'repas' && <Repas nav={nav} />}

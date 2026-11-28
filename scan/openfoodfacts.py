@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 URL = "https://world.openfoodfacts.org/api/v2/product/{code}.json?fields={fields}"
-FIELDS = ("code,product_name,product_name_fr,brands,quantity,serving_size,serving_quantity,"
+FIELDS = ("code,product_name,product_name_fr,product_name_en,brands,quantity,serving_size,serving_quantity,"
           "serving_quantity_unit,categories_tags,nutriments,nutriscore_grade,image_front_small_url")
 # Open Food Facts asks every client to identify itself
 USER_AGENT = "MoDiabete/0.1 (hackathon prototype)"
@@ -22,7 +22,11 @@ class ProductNotFound(LookupError):
 
 
 class LookupFailed(RuntimeError):
-    pass
+    """The message is French; `kind` ("http" or "network") and `status` let the API translate it."""
+
+    def __init__(self, message: str, kind: str = "network", status: int | None = None):
+        super().__init__(message)
+        self.kind, self.status = kind, status
 
 
 @dataclass(frozen=True)
@@ -44,6 +48,7 @@ class Product:
     protein: float | None
     fat: float | None
     kcal: float | None
+    name_en: str | None = None  # English name from Open Food Facts, when it has one
 
 
 def valid_barcode(code: str) -> bool:
@@ -80,6 +85,7 @@ def parse(code: str, p: dict) -> Product:
         protein=_num(n.get("proteins_100g")),
         fat=_num(n.get("fat_100g")),
         kcal=_num(n.get("energy-kcal_100g")),
+        name_en=(p.get("product_name_en") or "").strip() or None,
     )
 
 
@@ -98,9 +104,10 @@ def fetch(code: str) -> Product:
             if e.code == 429 and attempt < 2:  # rate limit: wait a little and try again
                 time.sleep(2 * (attempt + 1))
                 continue
-            raise LookupFailed(f"Open Food Facts a répondu une erreur ({e.code}). Réessaie dans un instant.") from e
+            raise LookupFailed(f"Open Food Facts a répondu une erreur ({e.code}). Réessaie dans un instant.",
+                              "http", e.code) from e
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
-            raise LookupFailed("Impossible de joindre Open Food Facts. Vérifie la connexion.") from e
+            raise LookupFailed("Impossible de joindre Open Food Facts. Vérifie la connexion.", "network") from e
     if data.get("status") != 1 or not data.get("product"):
         raise ProductNotFound(code)
     return parse(code, data["product"])

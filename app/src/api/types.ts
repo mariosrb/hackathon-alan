@@ -63,8 +63,9 @@ export type Nutrients = {
 };
 export type MealItem = {
   id: string;
-  name: string;
-  tag: { label: string; x: number; y: number } | null; // x, y: % of the photo, from its top-left corner
+  name: string; // French (used for the CIQUAL lookup)
+  name_en?: string | null; // English display name; missing on old meals: show `name`
+  tag: { label: string; label_en?: string | null; x: number; y: number } | null; // x, y: % of the photo, from its top-left corner
   grams: number;
   grams_range: [number, number];
   grams_display: string; // "~ 220 g" while estimated, "250 g" once set
@@ -83,10 +84,11 @@ export type MealDraft = {
   eaten_at: string | null;
   is_meal: boolean;
   dish_name: string;
+  dish_name_en?: string | null;
   photo: { width: number; height: number } | null;
   items: MealItem[];
   totals: { carbs_g: number; carbs_range: [number, number]; carbs_display: string; nutrients: Nutrients };
-  mo: { message: string };
+  mo: { message: string; message_en?: string | null };
   edit_hint: string;
 };
 

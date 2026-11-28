@@ -11,9 +11,17 @@ function initial(): Lang {
     const saved = localStorage.getItem(KEY);
     if (saved === 'fr' || saved === 'en') return saved;
   } catch {
-    // stockage indisponible : langue du téléphone
+    // stockage indisponible
   }
-  return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'fr';
+  return 'en'; // anglais par défaut (onboarding compris) ; le drapeau en haut à droite passe en français
+}
+
+// Bascule une fois vers l'anglais par défaut, même si un ancien réglage « fr » avait été retenu avant ce choix
+const DEFAULT_KEY = 'glyco.lang.default';
+try {
+  if (localStorage.getItem(DEFAULT_KEY) !== 'en') { localStorage.removeItem(KEY); localStorage.setItem(DEFAULT_KEY, 'en'); }
+} catch {
+  // rien
 }
 
 let current: Lang = initial();

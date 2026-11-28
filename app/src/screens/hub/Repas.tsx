@@ -7,7 +7,7 @@ import { glyco, type MealOutcome } from '../../api';
 import { usePolling } from '../../hooks/usePolling';
 import { isMeal, mealEmoji } from '../../lib/meals';
 import { hm, sameDay, toDate } from '../../lib/time';
-import { t } from '../../lib/i18n';
+import { t, lang } from '../../lib/i18n';
 
 const i = (n: number) => ({ ['--i' as string]: n }) as CSSProperties;
 const weekday = () => [t('Dim.', 'Sun.'), t('Lun.', 'Mon.'), t('Mar.', 'Tue.'), t('Mer.', 'Wed.'), t('Jeu.', 'Thu.'), t('Ven.', 'Fri.'), t('Sam.', 'Sat.')];
@@ -48,7 +48,7 @@ function MealCard({ meal, idx, photo, current }: { meal: MealOutcome; idx: numbe
             {meal.label} · {hm(meal.ts)}
           </div>
           <div style={sub}>
-            {meal.description ?? t('Repas', 'Meal')}{meal.carbs !== null ? ` · ${Math.round(meal.carbs)} ${t('g de glucides', 'g of carbs')}` : ''}{meal.insulin ? ` · ${meal.insulin} U` : ''}
+            {(lang() === 'en' && meal.details?.dish_name_en) || meal.description || t('Repas', 'Meal')}{meal.carbs !== null ? ` · ${Math.round(meal.carbs)} ${t('g de glucides', 'g of carbs')}` : ''}{meal.insulin ? ` · ${meal.insulin} U` : ''}
           </div>
         </div>
       </div>

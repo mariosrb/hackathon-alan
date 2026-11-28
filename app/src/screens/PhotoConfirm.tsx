@@ -7,7 +7,7 @@ import { meals, type MealDraft, type MealItem } from '../api';
 import QtySheet from '../components/QtySheet';
 import { dictate } from '../lib/speech';
 import { ensureUser } from '../session';
-import { t } from '../lib/i18n';
+import { t, lang } from '../lib/i18n';
 
 const tag: CSSProperties = { backgroundColor: '#FFFFFFEB', borderRadius: '999px', paddingBlock: '5px', paddingInline: '10px', position: 'absolute', transform: 'translate(-50%, -50%)', whiteSpace: 'nowrap' };
 const tagText: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '12px', fontWeight: 700, lineHeight: '16px' };
@@ -94,7 +94,7 @@ export default function PhotoConfirm({ nav }: ScreenProps) {
           if (!pos || !it.tag) return null;
           return (
             <div key={it.id} className="pop" style={{ ...tag, '--i': k + 2, left: `${pos.left}px`, top: `${pos.top}px` } as CSSProperties}>
-              <div style={tagText}>{it.tag.label}</div>
+              <div style={tagText}>{(lang() === 'en' && it.tag.label_en) || it.tag.label}</div>
             </div>
           );
         })}
@@ -116,7 +116,7 @@ export default function PhotoConfirm({ nav }: ScreenProps) {
               }}
             >
               <div style={{ color: '#2B2B3A', flexBasis: '0%', flexGrow: 1, fontFamily: FONT, fontSize: '16px', fontWeight: 600, lineHeight: '20px' }}>
-                {f.name}
+                {(lang() === 'en' && f.name_en) || f.name}
                 {f.confidence === 'faible' && !f.user_set && <span style={{ color: '#C2621F', fontSize: '12px', fontWeight: 700 }}> · {t('à vérifier', 'to check')}</span>}
               </div>
               <button className="tap" onClick={() => setEditing(f)} style={{ backgroundColor: '#FFFFFF', borderColor: '#E3E4F0', borderRadius: '999px', borderStyle: 'solid', borderWidth: '1px', flexShrink: 0, paddingBlock: '5px', paddingInline: '12px' }}>
@@ -129,7 +129,7 @@ export default function PhotoConfirm({ nav }: ScreenProps) {
       {hasItems && (
         <div style={{ display: 'flex', justifyContent: 'space-between', paddingInline: '20px', paddingTop: '12px' }}>
           <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>{draft.edit_hint}</div>
-          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', fontWeight: 700, lineHeight: '18px' }}>{draft.totals.carbs_display.replace(' de glucides', '')}</div>
+          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', fontWeight: 700, lineHeight: '18px' }}>{draft.totals.carbs_display.replace(' de glucides', '').replace(' of carbs', '')}</div>
         </div>
       )}
       <div style={{ bottom: '34px', display: 'flex', flexDirection: 'column', gap: '10px', left: '22px', position: 'absolute', width: '346px' }}>

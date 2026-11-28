@@ -12,7 +12,7 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 
 from ..http import clean, get_service
-from ..i18n import tr
+from ..i18n import lang, tr
 from ..meal_bridge import MealNotFound, meal_api
 from ..service import GlycoService
 
@@ -78,6 +78,6 @@ def confirm_meal(user_id: str, meal_id: str, body: MealConfirmIn | None = None,
         out = service.add_meal(user_id, carbs=meal.totals.carbs_g, insulin=body.insulin_u,
                                description=meal.dish_name, ts=eaten, source="photo" if meal.photo else "voice",
                                details=meal.model_dump(mode="json"))
-    return clean({"meal": meal.model_dump(mode="json"), "forecast": out["forecast"],
+    return clean({"meal": meal_api.localize(meal, lang()).model_dump(mode="json"), "forecast": out["forecast"],
                   "predicted_peak": {"glucose_mgdl": out["meal"].get("predicted_peak_mgdl"),
                                      "time": out["meal"].get("predicted_peak_time")}})
