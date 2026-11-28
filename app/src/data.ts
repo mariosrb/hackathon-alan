@@ -59,38 +59,6 @@ export const QUESTIONS = {
 
 export type QuestionKey = keyof typeof QUESTIONS;
 
-export const PARCOURS = [
-  {
-    week: 1,
-    title: 'Les essentiels',
-    steps: [
-      { title: 'Mon diabète en 2 minutes', sub: 'Pourquoi ce n’est pas ta faute', done: true },
-      { title: 'Estimer mes glucides', sub: 'Avec la photo, sans peser', done: true },
-      { title: 'Lire les flèches de mon capteur', sub: '2 min · avec ta vraie courbe de ce matin', done: false, current: true },
-      { title: 'Reconnaître une hypo et réagir', sub: 'La règle des 15 g · 3 min', done: false },
-    ],
-  },
-  {
-    week: 2,
-    title: 'Ma vie de tous les jours',
-    steps: [
-      { title: 'Le sport sans stress', sub: '3 min', done: false },
-      { title: 'L’alcool et la nuit', sub: '3 min', done: false },
-      { title: 'Le dire au travail', sub: '2 min', done: false },
-      { title: 'Dormir serein', sub: '2 min', done: false },
-    ],
-  },
-  {
-    week: 3,
-    title: 'Les démarches, Alan s’en occupe',
-    steps: [
-      { title: 'Ma prise en charge à 100 %', sub: 'On remplit le dossier avec toi', done: false },
-      { title: 'Trouver mon endocrinologue', sub: 'Près de chez toi, remboursé', done: false },
-      { title: 'Mon permis de conduire', sub: 'Ce qui change, ce qu’il faut faire', done: false },
-    ],
-  },
-];
-
 // Réponses de Mo (à remplacer par un vrai LLM)
 export const MO_ANSWERS: Record<string, string> = {
   'C’est grave si je monte à 210 ?':

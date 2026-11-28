@@ -11,6 +11,7 @@ import { explainRecent } from '../../lib/insights';
 import { dayMessage, duration, summarize, todayOnly, type DaySummary } from '../../lib/stats';
 import { hm } from '../../lib/time';
 import type { MealOutcome } from '../../api';
+import { suggestedTopic } from '../../lib/guide';
 
 const TREND_STYLE: Record<string, { bg: string; fg: string; path: string }> = {
   '↑': { bg: '#FFF1E6', fg: '#C2621F', path: 'M7 12V2M2.5 6.5L7 2l4.5 4.5' },
@@ -68,6 +69,7 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
   const summary = summarize(today);
   const insights = explainRecent(today.length >= 3 ? today : glucose.data?.readings ?? []);
   const lastMeal = (meals.data ?? []).filter(isMeal).at(-1);
+  const tip = suggestedTopic(nav.state.answers.pese, nav.state.guideRead);
 
   return (
     <div className="hub-scroll" style={{ flex: '1 1 0%', minHeight: 0, overflowX: 'hidden', overflowY: 'auto', paddingBottom: '120px' }}>
@@ -162,21 +164,17 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
 
       {lastMeal && <LastMealCard meal={lastMeal} photo={lastMeal.details?.id ? nav.state.photos[lastMeal.details.id] : undefined} onOpen={() => nav.set({ hubTab: 'repas' })} idx={5} />}
 
-      {/* À apprendre aujourd'hui */}
+      {/* La fiche du guide à lire aujourd'hui */}
       <button
         className="tap rise"
-        onClick={() => nav.set({ hubTab: 'parcours' })}
-        style={{
-          alignItems: 'center', borderColor: '#EEF0F7', borderRadius: '20px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', gap: '12px', marginLeft: '15px',
-          marginRight: '15px', marginTop: '12px', paddingBlock: '12px', paddingInline: '14px', ['--i' as string]: 3,
-        }}
+        onClick={() => nav.set({ hubTab: 'parcours', guideOpen: tip.id })}
+        style={{ alignItems: 'center', border: '1px solid #EEF0F7', borderRadius: '20px', display: 'flex', gap: '12px', margin: '12px 15px 0', padding: '12px 14px', width: 'calc(100% - 30px)', ['--i' as string]: 6 } as CSSProperties}
       >
-        <div style={{ alignItems: 'center', borderColor: '#5B5BF0', borderRadius: '999px', borderStyle: 'solid', borderWidth: '3px', display: 'flex', flexShrink: 0, height: '32px', justifyContent: 'center', width: '32px' }}>
-          <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '12px', fontWeight: 800, lineHeight: '16px' }}>3</div>
-        </div>
+        <div style={{ alignItems: 'center', backgroundColor: '#F1F1FE', borderRadius: '14px', display: 'flex', flexShrink: 0, fontSize: '22px', height: '44px', justifyContent: 'center', width: '44px' }}>{tip.emoji}</div>
         <div style={{ display: 'flex', flexBasis: '0%', flexDirection: 'column', flexGrow: 1 }}>
-          <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '12px', fontWeight: 700, lineHeight: '16px' }}>À apprendre aujourd’hui · 2 min</div>
-          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '18px' }}>Lire les flèches de ton capteur</div>
+          <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '12px', fontWeight: 700, lineHeight: '16px' }}>À lire aujourd’hui · {tip.minutes} min</div>
+          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '19px' }}>{tip.title}</div>
+          <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '13px', lineHeight: '17px' }}>{tip.sub}</div>
         </div>
         <Chevron />
       </button>

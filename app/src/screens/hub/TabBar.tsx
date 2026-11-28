@@ -42,7 +42,7 @@ export default function TabBar({ nav }: { nav: Nav }) {
         }
       />
       <Slot
-        active={tab === 'parcours'} width={64} onClick={to('parcours')} label="Parcours"
+        active={tab === 'parcours'} width={64} onClick={to('parcours')} label="Guide"
         icon={
           <svg width="20" height="20" viewBox="0 0 24 24" style={{ display: 'inline-block', flexShrink: 0 }}>
             <path d="M5 19V5M5 5c3-2 6 2 9 0s4-1 5 0v8c-1-1-2-2-5 0s-6-2-9 0" fill="none" stroke={c('parcours')} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />

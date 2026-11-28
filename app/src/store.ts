@@ -18,7 +18,7 @@ export type Screen =
   | 'hub' // 13-16 · Mon diabète (onglets Aujourd'hui, Parcours, Repas, Mo)
   | 'medecin'; // 17 · Parler à un médecin Alan (partage des données, puis messagerie)
 
-export type HubTab = 'aujourdhui' | 'parcours' | 'repas' | 'mo';
+export type HubTab = 'aujourdhui' | 'parcours' | 'repas' | 'mo'; // 'parcours' = onglet « Mon guide »
 
 export type ChatMsg = { from: 'mo' | 'me'; text: string };
 
@@ -38,6 +38,8 @@ export type AppState = {
   lastMeal?: ConfirmResult; // dernier repas confirmé (écran 12)
   photos: Record<string, string>; // photo locale de chaque repas confirmé (le backend ne garde pas les photos)
   chat: ChatMsg[];
+  guideRead: string[]; // fiches du guide déjà lues
+  guideOpen?: string; // fiche ouverte (id), aussi depuis l'onglet Aujourd'hui
 };
 
 export const initialState: AppState = {
@@ -48,6 +50,7 @@ export const initialState: AppState = {
   hubTab: 'aujourdhui',
   photos: {},
   chat: [],
+  guideRead: [],
 };
 
 export type Nav = {

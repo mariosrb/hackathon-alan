@@ -1,14 +1,14 @@
-// 13-16 · Mon diabète : hub à onglets (Aujourd'hui, Parcours, Repas, Mo)
+// 13-16 · Mon diabète : hub à onglets (Aujourd'hui, Mon guide, Repas, Mo)
 import type { ScreenProps } from '../store';
 import { FONT, ScreenRoot } from '../ui';
 import Header from './hub/Header';
 import TabBar from './hub/TabBar';
 import Aujourdhui from './hub/Aujourdhui';
-import Parcours from './hub/Parcours';
+import Guide from './hub/Guide';
 import Repas from './hub/Repas';
 import Mo from './hub/Mo';
 
-const TITLES = { aujourdhui: 'Mon diabète', parcours: 'Mon diabète', repas: 'Mes repas', mo: 'Parler à Mo' } as const;
+const TITLES = { aujourdhui: 'Mon diabète', parcours: 'Mon guide', repas: 'Mes repas', mo: 'Parler à Mo' } as const;
 
 export default function Hub({ nav }: ScreenProps) {
   const tab = nav.state.hubTab;
@@ -16,7 +16,7 @@ export default function Hub({ nav }: ScreenProps) {
     <ScreenRoot>
       <Header title={TITLES[tab]} small={tab === 'mo'} onBack={() => nav.go('today')} right={tab === 'mo' ? <DoctorButton onClick={() => nav.go('medecin')} /> : undefined} />
       {tab === 'aujourdhui' && <Aujourdhui nav={nav} />}
-      {tab === 'parcours' && <Parcours nav={nav} />}
+      {tab === 'parcours' && <Guide nav={nav} />}
       {tab === 'repas' && <Repas nav={nav} />}
       {tab === 'mo' && <Mo nav={nav} />}
       <TabBar nav={nav} />

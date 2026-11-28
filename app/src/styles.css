@@ -67,3 +67,9 @@ input { font: inherit; }
 /* Zones qui défilent (onglets du hub) : verticalement seulement, sans barre ni rebond qui entraîne la page */
 .hub-scroll { scrollbar-width: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 .hub-scroll::-webkit-scrollbar { display: none; }
+
+/* Feuilles qui montent du bas (fiches du guide) */
+.sheet-up { animation: sheet-up 0.42s cubic-bezier(0.32, 0.72, 0, 1) both; }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+.fade-in { animation: fade-in 0.3s ease both; }
+@keyframes fade-in { from { opacity: 0; } }
