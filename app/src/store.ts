@@ -1,4 +1,4 @@
-import type { ConfirmResult, MealDraft, Status } from './api';
+import type { ConfirmResult, MealDraft, ScannedProduct, Status } from './api';
 
 // Liste de tous les écrans de l'app, dans l'ordre du parcours.
 export type Screen =
@@ -16,7 +16,9 @@ export type Screen =
   | 'photo-confirm' // 11 · Mo confirme le repas
   | 'photo-resultat' // 12 · Résultat repas + diabète
   | 'hub' // 13-16 · Mon diabète (onglets Aujourd'hui, Parcours, Repas, Mo)
-  | 'medecin'; // 17 · Parler à un médecin Alan (partage des données, puis messagerie)
+  | 'medecin' // 17 · Parler à un médecin Alan (partage des données, puis messagerie)
+  | 'scan' // 18 · Scanner le code-barres d'un produit
+  | 'produit'; // 19 · Ce que le produit fait à la glycémie (vert / jaune / rouge)
 
 export type HubTab = 'aujourdhui' | 'parcours' | 'repas' | 'mo'; // 'parcours' = onglet « Mon guide »
 
@@ -41,6 +43,7 @@ export type AppState = {
   guideRead: string[]; // fiches du guide déjà lues
   guideOpen?: string; // fiche ouverte (id), aussi depuis l'onglet Aujourd'hui
   recentTips: string[]; // conseils « adoucir le pic » montrés récemment, pour varier
+  product?: ScannedProduct; // dernier produit scanné (écran 19)
 };
 
 export const initialState: AppState = {

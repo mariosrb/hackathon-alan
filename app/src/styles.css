@@ -73,3 +73,7 @@ input { font: inherit; }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 .fade-in { animation: fade-in 0.3s ease both; }
 @keyframes fade-in { from { opacity: 0; } }
+
+/* Ligne de visée qui balaie la zone de scan */
+.scan-line { animation: scan-line 1.6s ease-in-out infinite alternate; }
+@keyframes scan-line { from { transform: translateY(-70px); opacity: 0.5; } to { transform: translateY(70px); opacity: 1; } }
