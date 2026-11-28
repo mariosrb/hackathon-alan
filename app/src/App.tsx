@@ -7,13 +7,28 @@ const BEZEL = 12;
 
 // L'app s'affiche toujours dans un iPhone ; on le réduit si la fenêtre est trop petite.
 function usePhoneScale() {
-  const compute = () =>
-    Math.min(1, (window.innerHeight - 32) / (PHONE_H + BEZEL * 2), (window.innerWidth - 32) / (PHONE_W + BEZEL * 2));
+  const compute = () => {
+    const w = document.documentElement.clientWidth || window.innerWidth;
+    const h = window.visualViewport?.height ?? window.innerHeight;
+    return Math.min(1, (h - 32) / (PHONE_H + BEZEL * 2), (w - 32) / (PHONE_W + BEZEL * 2));
+  };
   const [scale, setScale] = useState(compute);
   useEffect(() => {
     const onResize = () => setScale(compute());
+    // Plusieurs sources, pour suivre aussi les changements de taille des DevTools (vue mobile).
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
+    const ro = new ResizeObserver(onResize);
+    ro.observe(document.documentElement);
+    onResize();
+    // Filet de sécurité : certains modes (vue mobile des DevTools) ne préviennent pas toujours du redimensionnement.
+    const poll = window.setInterval(onResize, 400);
+    return () => {
+      window.clearInterval(poll);
+      window.removeEventListener('resize', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
+      ro.disconnect();
+    };
   }, []);
   return scale;
 }
