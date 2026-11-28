@@ -2,3 +2,4 @@
 .DS_Store
 scripts/thryve/out/
 scripts/libre/out/
+scripts/mo/.venv/
