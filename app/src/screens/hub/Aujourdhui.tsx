@@ -7,6 +7,10 @@ import { glyco, type Signal, type Status } from '../../api';
 import GlucoseChart from '../../components/GlucoseChart';
 import { usePolling } from '../../hooks/usePolling';
 import { isMeal, mealEmoji } from '../../lib/meals';
+import { explainRecent } from '../../lib/insights';
+import { dayMessage, duration, summarize, todayOnly, type DaySummary } from '../../lib/stats';
+import { hm } from '../../lib/time';
+import type { MealOutcome } from '../../api';
 
 const TREND_STYLE: Record<string, { bg: string; fg: string; path: string }> = {
   '↑': { bg: '#FFF1E6', fg: '#C2621F', path: 'M7 12V2M2.5 6.5L7 2l4.5 4.5' },
@@ -23,7 +27,8 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
   const every = conn?.mode === 'demo' ? 4000 : 20000; // la démo rejoue une mesure toutes les 5 s
   const status = usePolling(() => (userId ? glyco.status(userId) : null), every, userId);
   const glucose = usePolling(() => (userId ? glyco.glucose(userId, 3) : null), every, userId);
-  const meals = usePolling(() => (userId ? glyco.meals(userId, 6) : null), every * 3, userId);
+  const meals = usePolling(() => (userId ? glyco.meals(userId, 12) : null), every * 3, userId);
+  const day = usePolling(() => (userId ? glyco.glucose(userId, 24) : null), 60000, userId);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const seen = useRef<Set<number> | null>(null);
   const { set, toast } = nav;
@@ -59,8 +64,13 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
   const in60 = fc?.status === 'ok' ? fc.curve?.find((p) => p.minutes === 60) : undefined; // si l'alerte est déjà dans la carte « Maintenant »
   const mealMarks = (meals.data ?? []).filter(isMeal).map((m) => ({ time: m.ts, emoji: mealEmoji(m.label) }));
 
+  const today = day.data ? todayOnly(day.data.readings, day.data.now) : [];
+  const summary = summarize(today);
+  const insights = explainRecent(today.length >= 3 ? today : glucose.data?.readings ?? []);
+  const lastMeal = (meals.data ?? []).filter(isMeal).at(-1);
+
   return (
-    <>
+    <div className="hub-scroll" style={{ flex: '1 1 0%', minHeight: 0, overflowX: 'hidden', overflowY: 'auto', paddingBottom: '120px' }}>
       {/* Courbe en direct */}
       <div
         className="rise"
@@ -134,6 +144,24 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
         </div>
       )}
 
+      {summary && <DayCard s={summary} idx={3} />}
+
+      {insights.length > 0 && (
+        <div className="rise" style={{ ...card, ['--i' as string]: 4 } as CSSProperties}>
+          <div style={cardTitle}>Ce que je remarque</div>
+          {insights.map((x) => (
+            <div key={x.time + x.bold} style={{ alignItems: 'start', display: 'flex', gap: '10px' }}>
+              <div style={{ backgroundColor: '#5B5BF0', borderRadius: '999px', flexShrink: 0, height: '6px', marginTop: '8px', width: '6px' }} />
+              <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', lineHeight: '20px' }}>
+                <span style={{ fontWeight: 700 }}>{x.bold}</span>{x.text}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {lastMeal && <LastMealCard meal={lastMeal} photo={lastMeal.details?.id ? nav.state.photos[lastMeal.details.id] : undefined} onOpen={() => nav.set({ hubTab: 'repas' })} idx={5} />}
+
       {/* À apprendre aujourd'hui */}
       <button
         className="tap rise"
@@ -152,7 +180,90 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
         </div>
         <Chevron />
       </button>
-    </>
+    </div>
+  );
+}
+
+const card: CSSProperties = {
+  backgroundColor: '#FAFAFE', border: '1px solid #EEF0F7', borderRadius: '24px', display: 'flex', flexDirection: 'column', gap: '10px', margin: '12px 15px 0', padding: '16px',
+};
+const cardTitle: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '16px', fontWeight: 800, lineHeight: '20px' };
+const small: CSSProperties = { color: '#6B6E85', fontFamily: FONT, fontSize: '12px', fontWeight: 600, lineHeight: '16px' };
+const big: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '20px', fontWeight: 800, lineHeight: '24px' };
+const RANGE = { low: '#D9475A', in: '#4CB86A', high: '#F0A04B' };
+
+// Bilan du jour : temps dans la zone (objectif > 70 %), moyenne, plus haut, plus bas.
+function DayCard({ s, idx }: { s: DaySummary; idx: number }) {
+  return (
+    <div className="rise" style={{ ...card, ['--i' as string]: idx } as CSSProperties}>
+      <div style={{ alignItems: 'baseline', display: 'flex', justifyContent: 'space-between' }}>
+        <div style={cardTitle}>Ta journée</div>
+        <div style={small}>depuis minuit</div>
+      </div>
+      <div style={{ alignItems: 'baseline', display: 'flex', gap: '8px' }}>
+        <div style={{ color: '#2E7D46', fontFamily: FONT, fontSize: '34px', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: '40px' }}>{s.inRangePct} %</div>
+        <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>dans ta zone · {duration(s.inRangeMinutes)}</div>
+      </div>
+      <div style={{ backgroundColor: '#ECEDF5', borderRadius: '999px', display: 'flex', height: '10px', overflow: 'hidden' }} aria-label={`${s.lowPct} % sous 70, ${s.inRangePct} % entre 70 et 180, ${s.highPct} % au-dessus de 180`}>
+        <div style={{ backgroundColor: RANGE.low, width: `${s.lowPct}%` }} />
+        <div style={{ backgroundColor: RANGE.in, width: `${s.inRangePct}%` }} />
+        <div style={{ backgroundColor: RANGE.high, width: `${s.highPct}%` }} />
+      </div>
+      <div style={{ display: 'flex', gap: '14px' }}>
+        {[['Sous 70', s.lowPct, RANGE.low], ['70-180', s.inRangePct, RANGE.in], ['Au-dessus', s.highPct, RANGE.high]].map(([label, v, c]) => (
+          <div key={label as string} style={{ alignItems: 'center', display: 'flex', gap: '5px' }}>
+            <div style={{ backgroundColor: c as string, borderRadius: '999px', height: '8px', width: '8px' }} />
+            <div style={small}>{label} · {v} %</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: '8px', paddingTop: '2px' }}>
+        {[
+          ['Moyenne', `${s.mean}`, 'mg/dL'],
+          ['Plus haut', `${s.max.glucose_mgdl}`, `à ${hm(s.max.time)}`],
+          ['Plus bas', `${s.min.glucose_mgdl}`, `à ${hm(s.min.time)}`],
+        ].map(([label, value, unit]) => (
+          <div key={label} style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', display: 'flex', flexBasis: '0%', flexDirection: 'column', flexGrow: 1, gap: '1px', padding: '10px 12px' }}>
+            <div style={small}>{label}</div>
+            <div style={big}>{value}</div>
+            <div style={small}>{unit}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '14px', lineHeight: '20px' }}>{dayMessage(s)}</div>
+    </div>
+  );
+}
+
+// Le dernier repas : glucides, pic prévu, pic réel (ou « en cours »).
+function LastMealCard({ meal, photo, onOpen, idx }: { meal: MealOutcome; photo?: string; onOpen: () => void; idx: number }) {
+  const predicted = meal.predicted_peak_mgdl && meal.predicted_peak_time ? `~${meal.predicted_peak_mgdl} vers ${hm(meal.predicted_peak_time)}` : null;
+  const real = meal.peak_mgdl ? `${meal.peak_mgdl}${meal.peak_time ? ` à ${hm(meal.peak_time)}` : ''}` : null;
+  return (
+    <button className="tap rise" onClick={onOpen} style={{ ...card, alignItems: 'stretch', ['--i' as string]: idx } as CSSProperties}>
+      <div style={{ alignItems: 'baseline', display: 'flex', justifyContent: 'space-between' }}>
+        <div style={cardTitle}>Ton dernier repas</div>
+        <div style={small}>Tous les repas ›</div>
+      </div>
+      <div style={{ alignItems: 'center', display: 'flex', gap: '12px' }}>
+        {photo ? (
+          <div style={{ backgroundImage: `url(${photo})`, backgroundPosition: '50%', backgroundSize: 'cover', borderRadius: '14px', flexShrink: 0, height: '48px', width: '48px' }} />
+        ) : (
+          <div style={{ alignItems: 'center', backgroundColor: '#FFF1E6', borderRadius: '14px', display: 'flex', flexShrink: 0, fontSize: '22px', height: '48px', justifyContent: 'center', width: '48px' }}>{mealEmoji(meal.label)}</div>
+        )}
+        <div style={{ display: 'flex', flexBasis: '0%', flexDirection: 'column', flexGrow: 1, gap: '2px' }}>
+          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '19px' }}>{meal.label} · {hm(meal.ts)}</div>
+          <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '13px', lineHeight: '17px' }}>
+            {meal.description ?? 'Repas'}{meal.carbs !== null ? ` · ${Math.round(meal.carbs)} g de glucides` : ''}
+          </div>
+        </div>
+      </div>
+      <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', lineHeight: '20px' }}>
+        {meal.status === 'ok'
+          ? real ? <>Ton pic : <span style={{ fontWeight: 700 }}>{real}</span>{predicted ? <> (prévu {predicted})</> : null}.</> : 'Pas de pic marqué après ce repas.'
+          : predicted ? <>En cours de digestion. Je prévois un pic <span style={{ fontWeight: 700 }}>{predicted}</span>.</> : 'En cours de digestion, je surveille ta courbe.'}
+      </div>
+    </button>
   );
 }
 

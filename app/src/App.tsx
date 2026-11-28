@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isBare } from './lib/platform';
+import { haptic, startNative } from './lib/native';
+import { useSwipeBack } from './hooks/useSwipeBack';
 
 // Taille de l'écran de l'iPhone (celle des maquettes) + l'épaisseur du cadre.
 const PHONE_W = 390;
@@ -14,7 +16,8 @@ function usePhoneScale(bare: boolean) {
   const compute = () => {
     const w = document.documentElement.clientWidth || window.innerWidth;
     const h = window.visualViewport?.height ?? window.innerHeight;
-    if (bare) return Math.min(w / PHONE_W, h / PHONE_H);
+    // arrondi vers le bas : un écran plus large que l'iPhone d'un dixième de pixel suffit à le faire glisser de côté
+    if (bare) return Math.floor(Math.min(w / PHONE_W, h / PHONE_H) * 1000) / 1000;
     return Math.min(1, (h - 32) / (PHONE_H + BEZEL * 2), (w - 32) / (PHONE_W + BEZEL * 2));
   };
   const [scale, setScale] = useState(compute);
@@ -59,17 +62,42 @@ export default function App() {
   const scale = usePhoneScale(bare);
   const history = useRef<Screen[]>([]);
   const toastTimer = useRef<number | undefined>(undefined);
+  const [motion, setMotion] = useState<'push' | 'back'>('push'); // sens de l'animation d'arrivée de l'écran
+  const [keyboard, setKeyboard] = useState(0); // décalage vers le haut quand le clavier cache le champ
+  const screenRef = useRef<HTMLDivElement>(null);
 
   const go = useCallback((s: Screen) => {
+    setMotion('push');
     setScreen((cur) => {
       history.current.push(cur);
       return s;
     });
   }, []);
   const back = useCallback(() => {
+    setMotion('back');
     const prev = history.current.pop();
     setScreen(prev ?? 'today');
   }, []);
+
+  // App iOS : cacher l'écran de lancement, suivre le clavier. Le champ actif doit rester visible au-dessus.
+  useEffect(() => {
+    startNative((height) => {
+      if (!height) return setKeyboard(0);
+      const field = document.activeElement?.getBoundingClientRect();
+      const visibleBottom = window.innerHeight - height;
+      setKeyboard(field && field.bottom > visibleBottom - 12 ? field.bottom - visibleBottom + 16 : 0);
+    });
+  }, []);
+
+  // Petit retour haptique sous le doigt, sur tous les boutons (app iOS seulement)
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => (e.target as Element | null)?.closest?.('button:not([disabled])') && haptic.tap();
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
+
+  // Glisser depuis le bord gauche pour revenir, comme dans les apps iOS
+  useSwipeBack(screenRef, bare && screen !== 'today', back);
   const set: Nav['set'] = useCallback((patch) => {
     setState((s) => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) }));
   }, []);
@@ -103,9 +131,13 @@ export default function App() {
   return (
     <div className={bare ? 'stage bare' : 'stage'}>
       <div className="phone-slot" style={bare ? { width: PHONE_W * scale, height: PHONE_H * scale } : { width: (PHONE_W + BEZEL * 2) * scale, height: (PHONE_H + BEZEL * 2) * scale }}>
-        <div className={bare ? 'phone bare' : 'phone'} style={{ transform: `scale(${scale})`, left: bare ? 0 : BEZEL * scale, top: bare ? 0 : BEZEL * scale }}>
+        <div
+          className={bare ? 'phone bare' : 'phone'}
+          style={{ transform: `translateY(${-keyboard}px) scale(${scale})`, transition: 'transform 0.25s cubic-bezier(0.32, 0.72, 0, 1)', left: bare ? 0 : BEZEL * scale, top: bare ? 0 : BEZEL * scale }}
+        >
           {!bare && <div className="notch" />}
-          <div className="screen" key={screen + (screen === 'hub' ? state.hubTab : '')}>
+          <div className="swipe-under" />
+          <div ref={screenRef} className={motion === 'back' ? 'screen back-in' : 'screen'} key={screen}>
             {view}
           </div>
           {toastMsg && <div className="toast">{toastMsg}</div>}

@@ -1,13 +1,10 @@
 // Contenus fixes de l'app (textes, parcours, réponses de Mo de démo).
 // Les données vivantes (glycémie, prévision, repas, photo) viennent du backend : voir src/api/.
+import moAvatar from './assets/mo-avatar.png';
+import moWave from './assets/mo-wave.png';
 
-export const IMG = {
-  moAvatar:
-    'https://6vvt7k9n.twic.pics/v1/quality=85/image:website-assets/alan-alan-website:cec152229c43cb1e5e20e8613db2345081bbd47c/mo-avatar-7e1cfa642ad9cc2b.png',
-  moWave:
-    'https://6vvt7k9n.twic.pics/v1/quality=85/image:website-assets/alan-alan-website:cec152229c43cb1e5e20e8613db2345081bbd47c/marmot_smile-b8cf033f2973804b.png',
-  pasta: 'https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?w=800&q=80',
-};
+// Images de Mo, embarquées dans l'app (pas de téléchargement au lancement)
+export const IMG = { moAvatar, moWave };
 
 export const USER = { firstName: 'Léa' };
 

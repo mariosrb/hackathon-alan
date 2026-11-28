@@ -4,7 +4,7 @@ import { isBare } from './lib/platform';
 
 const BARE = isBare();
 
-export const FONT = '"Nunito Sans", system-ui, sans-serif';
+export const FONT = '"Nunito Sans Variable", system-ui, sans-serif';
 
 // Racine d'un écran = racine de l'artboard Paper (390×844), mais en 100 % pour s'adapter au téléphone.
 export function ScreenRoot({ style, children }: { style?: CSSProperties; children: ReactNode }) {

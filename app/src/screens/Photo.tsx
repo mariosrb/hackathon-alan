@@ -1,27 +1,38 @@
 // 10 · Photo du repas (Paper XW-1)
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { ScreenProps } from '../store';
 import { FONT, Img, ScreenRoot, StatusBar } from '../ui';
 import { IMG } from '../data';
 import { meals, type MealDraft } from '../api';
 import { dictate } from '../lib/speech';
+import { useCamera } from '../hooks/useCamera';
+import { haptic, statusBar } from '../lib/native';
 
 const isTouch = () => typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0) && window.matchMedia('(pointer: coarse)').matches;
 
 export default function Photo({ nav }: ScreenProps) {
   const camRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
-  const photo = nav.state.photoUrl ?? IMG.pasta;
+  const camera = useCamera();
+  const [frozen, setFrozen] = useState<string | null>(null); // la photo prise, affichée pendant l'analyse
   const [busy, setBusy] = useState<string | null>(null);
+
+  // écran sombre : texte de la barre d'état en blanc le temps de la photo
+  useEffect(() => {
+    statusBar.light();
+    return () => { statusBar.dark(); };
+  }, []);
 
   const open = async (work: Promise<MealDraft>, label: string, photoUrl?: string) => {
     setBusy(label);
     try {
       const draft = await work;
+      haptic.success();
       nav.set({ draft, photoUrl });
       nav.go('photo-confirm');
     } catch (e) {
       nav.toast((e as Error).message);
+      setFrozen(null);
     } finally {
       setBusy(null);
     }
@@ -31,13 +42,21 @@ export default function Photo({ nav }: ScreenProps) {
     const file = e.target.files?.[0];
     e.target.value = ''; // pouvoir reprendre la même photo
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    nav.set({ photoUrl: url });
-    open(meals.analyzePhoto(file, file.name || 'repas.jpg'), 'Mo regarde ton assiette…', url);
+    analyze(file, file.name || 'repas.jpg');
   };
 
-  // Sur téléphone : appareil photo ; sur ordinateur : choisir une photo
-  const shoot = () => (isTouch() ? camRef : galRef).current?.click();
+  const analyze = (blob: Blob, name: string) => {
+    const url = URL.createObjectURL(blob);
+    setFrozen(url);
+    open(meals.analyzePhoto(blob, name), 'Mo regarde ton assiette…', url);
+  };
+
+  // Caméra en direct : on prend l'image du flux. Sinon : l'appareil photo d'iOS, ou la galerie sur ordinateur.
+  const shoot = async () => {
+    const blob = await camera.capture();
+    if (blob) analyze(blob, 'repas.jpg');
+    else (isTouch() ? camRef : galRef).current?.click();
+  };
 
   const voice = async () => {
     const text = await dictate('Dis-moi ce que tu manges (ex. « des pâtes bolo et un yaourt »)');
@@ -48,7 +67,17 @@ export default function Photo({ nav }: ScreenProps) {
     <ScreenRoot style={{ backgroundColor: '#121218' }}>
       <input ref={camRef} type="file" accept="image/*" capture="environment" onChange={onFile} style={{ display: 'none' }} />
       <input ref={galRef} type="file" accept="image/*" onChange={onFile} style={{ display: 'none' }} />
-      <div style={{ backgroundImage: `url(${photo})`, backgroundPosition: '50%', backgroundSize: 'cover', inset: 0, position: 'absolute' }} />
+      <video ref={camera.videoRef} playsInline muted autoPlay style={{ height: '100%', inset: 0, objectFit: 'cover', position: 'absolute', width: '100%' }} />
+      {frozen && <div style={{ backgroundImage: `url(${frozen})`, backgroundPosition: '50%', backgroundSize: 'cover', inset: 0, position: 'absolute' }} />}
+      {(camera.state === 'denied' || camera.state === 'unavailable') && !frozen && (
+        <div style={{ alignItems: 'center', display: 'flex', inset: 0, justifyContent: 'center', padding: '0 50px', position: 'absolute' }}>
+          <div style={{ color: '#FFFFFFB3', fontFamily: FONT, fontSize: '15px', lineHeight: '21px', textAlign: 'center' }}>
+            {camera.state === 'denied'
+              ? 'Autorise l’appareil photo dans les Réglages pour viser ton assiette ici. En attendant, le bouton prend la photo quand même.'
+              : 'Pas d’appareil photo ici. Touche le bouton pour choisir une photo de ton repas.'}
+          </div>
+        </div>
+      )}
       <div style={{ backgroundImage: 'linear-gradient(in oklab 180deg, #0A0A14B3 0%, #0A0A1400 100%)', display: 'flex', flexDirection: 'column', height: '150px', left: '0px', position: 'absolute', top: '0px', width: '100%' }}>
         <StatusBar color="#FFFFFF" time="12:31" />
         <div style={{ alignItems: 'center', display: 'flex', flexShrink: 0, height: '44px', justifyContent: 'center', position: 'relative' }}>

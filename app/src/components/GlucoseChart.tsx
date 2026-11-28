@@ -47,7 +47,7 @@ export default function GlucoseChart({
     return (
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'inline-block', flexShrink: 0 }}>
         <rect x="0" y={y(180)} width={width} height={y(70) - y(180)} rx="8" fill="#EEEEFE" />
-        <text x={width / 2} y={y(125) + 4} textAnchor="middle" fontFamily="Nunito Sans" fontSize="12" fill="#8A8DA8">En attente des premières mesures…</text>
+        <text x={width / 2} y={y(125) + 4} textAnchor="middle" fontFamily="Nunito Sans Variable" fontSize="12" fill="#8A8DA8">En attente des premières mesures…</text>
       </svg>
     );
   }
@@ -97,13 +97,13 @@ export default function GlucoseChart({
         return (
           <g key={m.label}>
             <circle cx={x(ms(m.time))} cy={y(v)} r="11" fill={VIOLET} />
-            <text x={x(ms(m.time))} y={y(v) + 4.5} textAnchor="middle" fontFamily="Nunito Sans" fontSize="12" fontWeight="800" fill="#FFFFFF">{m.label}</text>
+            <text x={x(ms(m.time))} y={y(v) + 4.5} textAnchor="middle" fontFamily="Nunito Sans Variable" fontSize="12" fontWeight="800" fill="#FFFFFF">{m.label}</text>
           </g>
         );
       })}
       <circle cx={x(ms(last.time))} cy={y(last.glucose_mgdl)} r="6" fill={VIOLET} stroke="#FFFFFF" strokeWidth="3" />
       {ticks.map((tk) => (
-        <text key={tk.t} x={x(tk.t)} y={height - 4} textAnchor={tk.anchor} fontFamily="Nunito Sans" fontSize="11"
+        <text key={tk.t} x={x(tk.t)} y={height - 4} textAnchor={tk.anchor} fontFamily="Nunito Sans Variable" fontSize="11"
           fontWeight={tk.label ? 700 : 400} fill={tk.label ? '#2B2B3A' : '#8A8DA8'}>
           {tk.label && fut.length ? tk.label : label(tk.t)}
         </text>
