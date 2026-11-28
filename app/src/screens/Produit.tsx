@@ -6,6 +6,7 @@ import { FONT, Img, PrimaryButton, ScreenRoot, StatusBar, TopBar } from '../ui';
 import { IMG } from '../data';
 import { products, type ProductColor, type ScannedProduct } from '../api';
 import { haptic } from '../lib/native';
+import { t } from '../lib/i18n';
 
 const COLORS: Record<ProductColor, { fg: string; bg: string; dot: string }> = {
   vert: { fg: '#2E7D46', bg: '#EAF7EE', dot: '#4CB86A' },
@@ -13,7 +14,11 @@ const COLORS: Record<ProductColor, { fg: string; bg: string; dot: string }> = {
   rouge: { fg: '#B3263A', bg: '#FDECEE', dot: '#D9475A' },
   gris: { fg: '#55586F', bg: '#F1F1F6', dot: '#A0A3B8' },
 };
-const SPEED: Record<string, string> = { rapide: 'Monte vite', 'modérée': 'Monte modérément', lente: 'Monte doucement' };
+const speedLabel = (speed: string): string => ({
+  rapide: t('Monte vite', 'Rises fast'),
+  'modérée': t('Monte modérément', 'Rises moderately'),
+  lente: t('Monte doucement', 'Rises slowly'),
+} as Record<string, string>)[speed] ?? '';
 const text: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', lineHeight: '21px' };
 const g = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${Math.round(v)} g`);
 
@@ -28,8 +33,8 @@ export default function Produit({ nav }: ScreenProps) {
     return (
       <ScreenRoot>
         <StatusBar />
-        <TopBar title="Produit" onBack={() => nav.back()} />
-        <div style={{ ...text, color: '#55586F', padding: '120px 36px', textAlign: 'center' }}>Aucun produit scanné.</div>
+        <TopBar title={t('Produit', 'Product')} onBack={() => nav.back()} />
+        <div style={{ ...text, color: '#55586F', padding: '120px 36px', textAlign: 'center' }}>{t('Aucun produit scanné.', 'No product scanned.')}</div>
       </ScreenRoot>
     );
   }
@@ -53,12 +58,12 @@ export default function Produit({ nav }: ScreenProps) {
   };
 
   const eat = async () => {
-    if (!userId) { nav.toast('Connecte d’abord ton capteur'); return; }
+    if (!userId) { nav.toast(t('Connecte d’abord ton capteur', 'Connect your sensor first')); return; }
     try {
       await products.logAsMeal(userId, p);
       setLogged(true);
       haptic.success();
-      nav.toast('C’est noté, j’en tiens compte dans ta prévision');
+      nav.toast(t('C’est noté, j’en tiens compte dans ta prévision', 'Got it, I’ll factor it into your forecast'));
     } catch (e) {
       nav.toast((e as Error).message);
     }
@@ -69,7 +74,7 @@ export default function Produit({ nav }: ScreenProps) {
   return (
     <ScreenRoot>
       <StatusBar />
-      <TopBar title="Produit" onBack={() => nav.back()} />
+      <TopBar title={t('Produit', 'Product')} onBack={() => nav.back()} />
       <div className="hub-scroll" style={{ display: 'flex', flex: '1 1 0%', flexDirection: 'column', gap: '12px', minHeight: 0, overflowY: 'auto', padding: '6px 15px 170px' }}>
         {/* le produit */}
         <div className="rise" style={{ alignItems: 'center', display: 'flex', gap: '14px', paddingInline: '4px' }}>
@@ -87,7 +92,7 @@ export default function Produit({ nav }: ScreenProps) {
           <div style={{ alignItems: 'center', display: 'flex', gap: '10px' }}>
             <div style={{ backgroundColor: c.dot, borderRadius: '999px', boxShadow: `0 0 0 5px ${c.dot}33`, flexShrink: 0, height: '18px', width: '18px' }} />
             <div style={{ color: c.fg, fontFamily: FONT, fontSize: '22px', fontWeight: 800, lineHeight: '26px' }}>{p.rating.label}</div>
-            {p.rating.speed && <div style={{ color: c.fg, fontFamily: FONT, fontSize: '12px', fontWeight: 700, marginLeft: 'auto', opacity: 0.85 }}>{SPEED[p.rating.speed] ?? ''}</div>}
+            {p.rating.speed && <div style={{ color: c.fg, fontFamily: FONT, fontSize: '12px', fontWeight: 700, marginLeft: 'auto', opacity: 0.85 }}>{speedLabel(p.rating.speed)}</div>}
           </div>
           <div style={{ alignItems: 'start', display: 'flex', gap: '10px' }}>
             <Img src={IMG.moAvatar} w={28} h={28} />
@@ -110,7 +115,7 @@ export default function Produit({ nav }: ScreenProps) {
         {/* la portion et ses glucides */}
         <div className="rise" style={{ backgroundColor: '#FAFAFE', border: '1px solid #EEF0F7', borderRadius: '24px', display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px', ['--i' as string]: 2 } as CSSProperties}>
           <div style={{ alignItems: 'baseline', display: 'flex', justifyContent: 'space-between' }}>
-            <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '16px', fontWeight: 800 }}>Ta portion</div>
+            <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '16px', fontWeight: 800 }}>{t('Ta portion', 'Your portion')}</div>
             <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '13px' }}>{p.portion.label}</div>
           </div>
           {p.portion_options.length > 1 && (
@@ -127,10 +132,10 @@ export default function Produit({ nav }: ScreenProps) {
           )}
           <div style={{ display: 'flex', gap: '8px' }}>
             <div style={{ backgroundColor: '#5B5BF0', borderRadius: '18px', display: 'flex', flexBasis: '0%', flexDirection: 'column', flexGrow: 1.4, padding: '10px 14px' }}>
-              <div style={{ color: '#DCDCFF', fontFamily: FONT, fontSize: '12px', fontWeight: 600 }}>Glucides</div>
+              <div style={{ color: '#DCDCFF', fontFamily: FONT, fontSize: '12px', fontWeight: 600 }}>{t('Glucides', 'Carbs')}</div>
               <div style={{ color: '#FFFFFF', fontFamily: FONT, fontSize: '26px', fontWeight: 800, lineHeight: '32px' }}>{g(p.per_portion.carbs_g)}</div>
             </div>
-            {[['dont sucres', p.per_portion.sugars_g], ['Fibres', p.per_portion.fiber_g]].map(([label, v]) => (
+            {[[t('dont sucres', 'of which sugars'), p.per_portion.sugars_g], [t('Fibres', 'Fibre'), p.per_portion.fiber_g]].map(([label, v]) => (
               <div key={label as string} style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', display: 'flex', flexBasis: '0%', flexDirection: 'column', flexGrow: 1, padding: '10px 12px' }}>
                 <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '12px', fontWeight: 600 }}>{label as string}</div>
                 <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '20px', fontWeight: 800, lineHeight: '32px' }}>{g(v as number | null)}</div>
@@ -140,16 +145,16 @@ export default function Produit({ nav }: ScreenProps) {
         </div>
 
         <a href={p.source_url} target="_blank" rel="noreferrer" style={{ color: '#8A8DA8', fontFamily: FONT, fontSize: '12px', lineHeight: '17px', paddingInline: '4px', textDecoration: 'none' }}>
-          Données {p.source} · code {p.barcode}. Repère indicatif, ta dose d’insuline suit le protocole de ton médecin.
+          {t(`Données ${p.source} · code ${p.barcode}. Repère indicatif, ta dose d’insuline suit le protocole de ton médecin.`, `Data from ${p.source} · code ${p.barcode}. Rough guide only, your insulin dose follows your doctor’s protocol.`)}
         </a>
       </div>
 
       <div style={{ backgroundImage: 'linear-gradient(180deg, #FFFFFF00 0%, #FFFFFF 22%)', bottom: 0, display: 'flex', flexDirection: 'column', gap: '8px', left: 0, padding: '24px 22px 30px', position: 'absolute', width: '100%' }}>
         {p.log_meal && (
-          <PrimaryButton onClick={eat} disabled={logged}>{logged ? 'Ajouté à ta journée ✓' : `Je le mange · ${g(p.log_meal.carbs_g)} de glucides`}</PrimaryButton>
+          <PrimaryButton onClick={eat} disabled={logged}>{logged ? t('Ajouté à ta journée ✓', 'Added to your day ✓') : t(`Je le mange · ${g(p.log_meal.carbs_g)} de glucides`, `I’m eating it · ${g(p.log_meal.carbs_g)} of carbs`)}</PrimaryButton>
         )}
         <button className="tap" onClick={scanAgain} style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '16px', fontWeight: 600, height: '44px', textAlign: 'center' }}>
-          Scanner un autre produit
+          {t('Scanner un autre produit', 'Scan another product')}
         </button>
       </div>
     </ScreenRoot>

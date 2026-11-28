@@ -2,26 +2,34 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ChatMsg, Nav } from '../../store';
 import { FONT, Img } from '../../ui';
-import { IMG, MO_ANSWERS, MO_DEFAULT, USER } from '../../data';
+import { IMG, moAnswers, moDefault, USER } from '../../data';
 import { chat } from '../../api';
+import { lang, t } from '../../lib/i18n';
 
-const BELL = 'Je te préviens si ça ne redescend pas.';
-const BOLD = 'Non, pas sur un pic court après un repas.';
+// Phrases que Mo met en valeur (cloche, gras), dans les deux langues : le texte peut venir du backend
+const BELLS = ['Je te préviens si ça ne redescend pas.', 'I’ll let you know if it doesn’t come down.'];
+const BOLDS = ['Non, pas sur un pic court après un repas.', 'No, not for a short peak after a meal.'];
 
 // Premier message : ce que Mo dit de la courbe en ce moment (backend), puis la porte ouverte.
 const seed = (headline?: string): ChatMsg[] => [
-  { from: 'mo', text: `Salut ${USER.firstName} ! ${headline ?? 'Je regarde ta courbe.'} Une question là-dessus, ou sur autre chose ?` },
+  {
+    from: 'mo',
+    text: t(
+      `Salut ${USER.firstName} ! ${headline ?? 'Je regarde ta courbe.'} Une question là-dessus, ou sur autre chose ?`,
+      `Hi ${USER.firstName}! ${headline ?? 'I’m looking at your curve.'} A question about that, or about something else?`,
+    ),
+  },
 ];
 
 // Suggestions : libellé affiché → question envoyée à Mo
-const CHIPS = [
-  { label: 'Et si je fais du sport ce soir ?', q: 'Et si je fais du sport ce soir ?' },
-  { label: 'Pourquoi le matin ?', q: 'Pourquoi je monte le matin ?' },
+const chips = () => [
+  { id: 'sport', label: t('Et si je fais du sport ce soir ?', 'What if I exercise tonight?') },
+  { id: 'matin', label: t('Pourquoi le matin ?', 'Why in the morning?') },
 ];
 
 const answerFor = (text: string) => {
-  const chip = CHIPS.find((c) => c.label === text);
-  return MO_ANSWERS[chip ? chip.q : text] ?? MO_DEFAULT;
+  const chip = chips().find((c) => c.label === text);
+  return moAnswers()[chip ? chip.id : text] ?? moDefault();
 };
 
 // Vrai Mo : le backend répond avec Claude et la glycémie en direct. Les réponses écrites d'avance restent en
@@ -41,9 +49,11 @@ const moBubble: CSSProperties = {
 const msgText: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', lineHeight: '21px' };
 
 function MoMsg({ text }: { text: string }) {
-  const hasBell = text.endsWith(BELL);
-  const body = hasBell ? text.slice(0, -BELL.length).trim() : text;
-  const bold = body.startsWith(BOLD);
+  const BELL = BELLS.find((b) => text.endsWith(b));
+  const hasBell = !!BELL;
+  const body = BELL ? text.slice(0, -BELL.length).trim() : text;
+  const BOLD = BOLDS.find((b) => body.startsWith(b));
+  const bold = !!BOLD;
   return (
     <div className="rise" style={{ alignItems: 'end', display: 'flex', gap: '8px' }}>
       <Img src={IMG.moAvatar} w={32} h={32} />
@@ -52,7 +62,7 @@ function MoMsg({ text }: { text: string }) {
           {bold ? (
             <>
               <span style={{ fontWeight: 700 }}>{BOLD}</span>
-              {body.slice(BOLD.length)}
+              {body.slice(BOLD!.length)}
             </>
           ) : (
             body
@@ -90,7 +100,7 @@ function Typing() {
   return (
     <div className="rise" style={{ alignItems: 'end', display: 'flex', gap: '8px' }}>
       <Img src={IMG.moAvatar} w={32} h={32} />
-      <div style={{ ...moBubble, alignItems: 'center', display: 'flex', gap: '5px', height: '45px' }} aria-label="Mo écrit…">
+      <div style={{ ...moBubble, alignItems: 'center', display: 'flex', gap: '5px', height: '45px' }} aria-label={t('Mo écrit…', 'Mo is typing…')}>
         {[0, 1, 2].map((k) => (
           <div key={k} className="wave" style={{ backgroundColor: '#5B5BF0', borderRadius: '999px', height: '7px', width: '7px', ['--i' as string]: k } as CSSProperties} />
         ))}
@@ -121,11 +131,11 @@ export default function Mo({ nav }: { nav: Nav }) {
   useEffect(() => () => recRef.current?.stop(), []);
 
   const send = async (text: string) => {
-    const t = text.trim();
-    if (!t || typing) return;
+    const q = text.trim();
+    if (!q || typing) return;
     setDraft('');
     const base = nav.state.chat.length ? nav.state.chat : SEED;
-    const next: ChatMsg[] = [...base, { from: 'me', text: t }];
+    const next: ChatMsg[] = [...base, { from: 'me', text: q }];
     nav.set({ chat: next });
     setTyping(true);
     // le message d'accueil n'est pas envoyé : la conversation envoyée commence par la première question
@@ -136,8 +146,8 @@ export default function Mo({ nav }: { nav: Nav }) {
       bubbles = await askMo(nav.state.connection?.userId ?? 'me', history);
     } catch (err) {
       console.warn('[Mo] chat backend unreachable, scripted answer used:', err);
-      nav.toast('Mo est hors ligne : réponse de secours');
-      bubbles = [answerFor(t)];
+      nav.toast(t('Mo est hors ligne : réponse de secours', 'Mo is offline: backup answer'));
+      bubbles = [answerFor(q)];
     }
     for (const [k, text] of bubbles.entries()) {
       if (k > 0) await wait(BUBBLE_DELAY_MS);
@@ -150,9 +160,9 @@ export default function Mo({ nav }: { nav: Nav }) {
     if (listening) { recRef.current?.stop(); return; }
     const w = window as any;
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Ctor) { nav.toast('La dictée vocale n’est pas disponible ici'); return; }
+    if (!Ctor) { nav.toast(t('La dictée vocale n’est pas disponible ici', 'Voice dictation isn’t available here')); return; }
     const rec: SpeechRec = new Ctor();
-    rec.lang = 'fr-FR';
+    rec.lang = lang() === 'en' ? 'en-US' : 'fr-FR';
     rec.interimResults = true;
     rec.onresult = (e: any) => {
       const r = e.results[e.results.length - 1];
@@ -161,9 +171,9 @@ export default function Mo({ nav }: { nav: Nav }) {
       if (r.isFinal) { rec.stop(); send(t); }
     };
     rec.onend = () => setListening(false);
-    rec.onerror = () => { setListening(false); nav.toast('Je n’ai pas bien entendu, réessaie'); };
+    rec.onerror = () => { setListening(false); nav.toast(t('Je n’ai pas bien entendu, réessaie', 'I didn’t quite catch that, try again')); };
     recRef.current = rec;
-    try { rec.start(); setListening(true); } catch { nav.toast('La dictée vocale n’est pas disponible ici'); }
+    try { rec.start(); setListening(true); } catch { nav.toast(t('La dictée vocale n’est pas disponible ici', 'Voice dictation isn’t available here')); }
   };
 
   const hasText = draft.trim().length > 0;
@@ -180,7 +190,7 @@ export default function Mo({ nav }: { nav: Nav }) {
 
       <div style={{ bottom: '108px', display: 'flex', flexDirection: 'column', gap: '10px', left: '15px', position: 'absolute', width: '360px' }}>
         <div style={{ display: 'flex', gap: '8px' }}>
-          {CHIPS.map((c) => (
+          {chips().map((c) => (
             <button
               key={c.label}
               className="tap"
@@ -202,8 +212,8 @@ export default function Mo({ nav }: { nav: Nav }) {
             className="mo-input"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={listening ? 'Je t’écoute…' : 'Écris ou parle à Mo…'}
-            aria-label="Message à Mo"
+            placeholder={listening ? t('Je t’écoute…', 'I’m listening…') : t('Écris ou parle à Mo…', 'Type or talk to Mo…')}
+            aria-label={t('Message à Mo', 'Message to Mo')}
             style={{
               background: 'transparent', border: 0, color: '#2B2B3A', flexBasis: '0%', flexGrow: 1, fontFamily: FONT, fontSize: '15px', lineHeight: '18px', minWidth: 0,
               outline: 'none', padding: 0,
@@ -213,7 +223,7 @@ export default function Mo({ nav }: { nav: Nav }) {
             className="tap"
             type={hasText ? 'submit' : 'button'}
             onClick={hasText ? undefined : mic}
-            aria-label={hasText ? 'Envoyer' : 'Parler à Mo'}
+            aria-label={hasText ? t('Envoyer', 'Send') : t('Parler à Mo', 'Talk to Mo')}
             style={{
               alignItems: 'center', backgroundColor: listening ? '#C2621F' : '#5B5BF0', borderRadius: '999px', display: 'flex', flexShrink: 0, height: '42px',
               justifyContent: 'center', width: '42px',

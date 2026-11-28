@@ -8,6 +8,7 @@ import { ApiError, products } from '../api';
 import { useCamera } from '../hooks/useCamera';
 import { scanVideoFrame } from '../lib/barcode';
 import { haptic, statusBar } from '../lib/native';
+import { t } from '../lib/i18n';
 
 export default function Scan({ nav }: ScreenProps) {
   const camera = useCamera();
@@ -76,8 +77,8 @@ export default function Scan({ nav }: ScreenProps) {
       <div style={{ display: 'flex', flexDirection: 'column', left: 0, position: 'absolute', top: 0, width: '100%' }}>
         <StatusBar color="#FFFFFF" />
         <div style={{ alignItems: 'center', display: 'flex', height: '44px', justifyContent: 'center', position: 'relative' }}>
-          <div style={{ color: '#FFFFFF', fontFamily: FONT, fontSize: '16px', fontWeight: 600 }}>Scanner un produit</div>
-          <button className="tap" aria-label="Fermer" onClick={() => nav.back()} style={{ alignItems: 'center', backgroundColor: '#FFFFFF2E', borderRadius: '14px', display: 'flex', height: '40px', justifyContent: 'center', position: 'absolute', right: '15px', top: '2px', width: '40px' }}>
+          <div style={{ color: '#FFFFFF', fontFamily: FONT, fontSize: '16px', fontWeight: 600 }}>{t('Scanner un produit', 'Scan a product')}</div>
+          <button className="tap" aria-label={t('Fermer', 'Close')} onClick={() => nav.back()} style={{ alignItems: 'center', backgroundColor: '#FFFFFF2E', borderRadius: '14px', display: 'flex', height: '40px', justifyContent: 'center', position: 'absolute', right: '15px', top: '2px', width: '40px' }}>
             <svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>
         </div>
@@ -87,15 +88,15 @@ export default function Scan({ nav }: ScreenProps) {
         <div className="rise" style={{ alignItems: 'center', backgroundColor: '#FFFFFFF2', borderRadius: '999px', display: 'flex', gap: '10px', padding: '8px 16px 8px 8px' }}>
           <Img src={IMG.moAvatar} w={34} h={34} />
           <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 600 }}>
-            {busy ? 'Je regarde ce produit…' : noCamera ? 'Pas de caméra ici : tape le code' : 'Vise le code-barres, je le lis tout seul'}
+            {busy ? t('Je regarde ce produit…', 'I’m looking at this product…') : noCamera ? t('Pas de caméra ici : tape le code', 'No camera here: type the code') : t('Vise le code-barres, je le lis tout seul', 'Aim at the barcode, I’ll read it myself')}
           </div>
         </div>
-        {code && busy && <div style={{ color: '#FFFFFFB3', fontFamily: FONT, fontSize: '13px' }}>Code {code}</div>}
+        {code && busy && <div style={{ color: '#FFFFFFB3', fontFamily: FONT, fontSize: '13px' }}>{t('Code', 'Code')} {code}</div>}
       </div>
 
       <div style={{ bottom: '44px', display: 'flex', justifyContent: 'center', left: 0, position: 'absolute', width: '100%' }}>
         <button className="tap" onClick={() => setTyping(true)} style={{ backgroundColor: '#FFFFFF2E', borderRadius: '999px', color: '#FFFFFF', fontFamily: FONT, fontSize: '15px', fontWeight: 600, padding: '12px 20px' }}>
-          ⌨︎  Taper le code
+          ⌨︎  {t('Taper le code', 'Type the code')}
         </button>
       </div>
 
@@ -105,27 +106,27 @@ export default function Scan({ nav }: ScreenProps) {
           <div className="sheet-up" style={{ backgroundColor: '#FFFFFF', borderRadius: '28px 28px 0 0', bottom: 0, display: 'flex', flexDirection: 'column', gap: '14px', left: 0, padding: '22px 22px 40px', position: 'absolute', right: 0 }}>
             {error ? (
               <>
-                <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '20px', fontWeight: 800 }}>{error.notFound ? 'Produit inconnu' : 'Ça n’a pas marché'}</div>
+                <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '20px', fontWeight: 800 }}>{error.notFound ? t('Produit inconnu', 'Unknown product') : t('Ça n’a pas marché', 'That didn’t work')}</div>
                 <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '15px', lineHeight: '21px' }}>{error.message}</div>
                 {error.notFound && (
-                  <SheetButton primary onClick={() => { nav.set({ photoUrl: undefined, draft: undefined }); nav.go('photo'); }}>Le prendre en photo</SheetButton>
+                  <SheetButton primary onClick={() => { nav.set({ photoUrl: undefined, draft: undefined }); nav.go('photo'); }}>{t('Le prendre en photo', 'Take a photo of it')}</SheetButton>
                 )}
-                <SheetButton primary={!error.notFound} onClick={() => { setError(null); setCode(''); }}>Scanner un autre produit</SheetButton>
+                <SheetButton primary={!error.notFound} onClick={() => { setError(null); setCode(''); }}>{t('Scanner un autre produit', 'Scan another product')}</SheetButton>
               </>
             ) : (
               <form onSubmit={(e) => { e.preventDefault(); const c = code.replace(/\D/g, ''); if (c.length >= 8) { setTyping(false); lookup(c); } }} style={{ display: 'flex', flexDirection: 'column', gap: '14px', margin: 0 }}>
-                <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '20px', fontWeight: 800 }}>Taper le code-barres</div>
-                <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '14px' }}>Les chiffres sous les barres (8 à 13).</div>
+                <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '20px', fontWeight: 800 }}>{t('Taper le code-barres', 'Type the barcode')}</div>
+                <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '14px' }}>{t('Les chiffres sous les barres (8 à 13).', 'The digits under the bars (8 to 13).')}</div>
                 <input
                   autoFocus
                   inputMode="numeric"
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))}
                   placeholder="3017620422003"
-                  aria-label="Code-barres"
+                  aria-label={t('Code-barres', 'Barcode')}
                   style={{ border: '1.5px solid #D9DAE6', borderRadius: '16px', color: '#2B2B3A', fontFamily: FONT, fontSize: '20px', letterSpacing: '0.08em', outline: 'none', padding: '14px 16px' }}
                 />
-                <SheetButton primary disabled={code.replace(/\D/g, '').length < 8} type="submit">Voir le produit</SheetButton>
+                <SheetButton primary disabled={code.replace(/\D/g, '').length < 8} type="submit">{t('Voir le produit', 'See the product')}</SheetButton>
               </form>
             )}
           </div>

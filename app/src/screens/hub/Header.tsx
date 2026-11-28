@@ -1,6 +1,7 @@
 // En-tête du hub : barre d'état sur dégradé pêche + bouton retour + grand titre.
 import type { ReactNode } from 'react';
 import { BackIcon, FONT, StatusBar } from '../../ui';
+import { t } from '../../lib/i18n';
 
 export default function Header({ title, onBack, small, right }: { title: string; onBack: () => void; small?: boolean; right?: ReactNode }) {
   return (
@@ -9,7 +10,7 @@ export default function Header({ title, onBack, small, right }: { title: string;
       <div style={{ alignItems: 'center', display: 'flex', gap: '12px', paddingInline: '15px', paddingTop: '6px' }}>
         <button
           className="tap"
-          aria-label="Retour"
+          aria-label={t('Retour', 'Back')}
           onClick={onBack}
           style={{
             alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#ECEEF5', borderRadius: '14px', borderStyle: 'solid', borderWidth: '1px',

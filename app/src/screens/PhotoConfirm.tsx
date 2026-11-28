@@ -7,6 +7,7 @@ import { meals, type MealDraft, type MealItem } from '../api';
 import QtySheet from '../components/QtySheet';
 import { dictate } from '../lib/speech';
 import { ensureUser } from '../session';
+import { t } from '../lib/i18n';
 
 const tag: CSSProperties = { backgroundColor: '#FFFFFFEB', borderRadius: '999px', paddingBlock: '5px', paddingInline: '10px', position: 'absolute', transform: 'translate(-50%, -50%)', whiteSpace: 'nowrap' };
 const tagText: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '12px', fontWeight: 700, lineHeight: '16px' };
@@ -30,6 +31,7 @@ export default function PhotoConfirm({ nav }: ScreenProps) {
   const [listening, setListening] = useState(false);
   const [editing, setEditing] = useState<MealItem | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const noted = t('C’est noté…', 'Got it…');
 
   const run = async (label: string, work: () => Promise<MealDraft>) => {
     setBusy(label);
@@ -46,20 +48,20 @@ export default function PhotoConfirm({ nav }: ScreenProps) {
     return (
       <ScreenRoot>
         <StatusBar />
-        <TopBar title="Mon repas" onBack={() => nav.back()} />
-        <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '16px', padding: '40px 30px', textAlign: 'center' }}>Prends ton assiette en photo pour commencer.</div>
-        <div style={{ padding: '0 22px' }}><PrimaryButton onClick={() => nav.go('photo')}>Prendre une photo</PrimaryButton></div>
+        <TopBar title={t('Mon repas', 'My meal')} onBack={() => nav.back()} />
+        <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '16px', padding: '40px 30px', textAlign: 'center' }}>{t('Prends ton assiette en photo pour commencer.', 'Take a photo of your plate to get started.')}</div>
+        <div style={{ padding: '0 22px' }}><PrimaryButton onClick={() => nav.go('photo')}>{t('Prendre une photo', 'Take a photo')}</PrimaryButton></div>
       </ScreenRoot>
     );
   }
 
   const speak = async () => {
-    const text = await dictate('Qu’as-tu oublié ? (ex. « j’ai aussi bu un coca »)', setListening);
+    const text = await dictate(t('Qu’as-tu oublié ? (ex. « j’ai aussi bu un coca »)', 'What did you forget? (e.g. “I also had a cola”)'), setListening);
     if (text) run(`« ${text} »`, () => meals.voice(draft.id, text));
   };
 
   const confirm = async () => {
-    setBusy('C’est noté…');
+    setBusy(noted);
     try {
       const userId = await ensureUser(nav);
       const result = await meals.confirm(userId, draft.id);
@@ -77,14 +79,14 @@ export default function PhotoConfirm({ nav }: ScreenProps) {
   return (
     <ScreenRoot>
       <StatusBar />
-      <TopBar title="Mon repas" onBack={() => nav.back()} />
+      <TopBar title={t('Mon repas', 'My meal')} onBack={() => nav.back()} />
       <div className="rise" style={{ borderRadius: '24px', display: 'flex', flexShrink: 0, height: `${BOX_H}px`, marginLeft: '15px', marginRight: '15px', marginTop: '10px', minHeight: '0px', overflow: 'clip', position: 'relative', backgroundColor: '#F1F1FE' }}>
         {photoUrl ? (
           <div style={{ backgroundImage: `url(${photoUrl})`, backgroundPosition: '50%', backgroundSize: 'cover', flexShrink: 0, height: `${BOX_H}px`, width: '100%' }} />
         ) : (
           <div style={{ alignItems: 'center', display: 'flex', flexDirection: 'column', gap: '8px', justifyContent: 'center', width: '100%' }}>
             <Img src={IMG.moAvatar} w={56} h={56} />
-            <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '14px' }}>Repas décrit à la voix</div>
+            <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '14px' }}>{t('Repas décrit à la voix', 'Meal described by voice')}</div>
           </div>
         )}
         {photoUrl && draft.photo && draft.items.map((it, k) => {
@@ -115,7 +117,7 @@ export default function PhotoConfirm({ nav }: ScreenProps) {
             >
               <div style={{ color: '#2B2B3A', flexBasis: '0%', flexGrow: 1, fontFamily: FONT, fontSize: '16px', fontWeight: 600, lineHeight: '20px' }}>
                 {f.name}
-                {f.confidence === 'faible' && !f.user_set && <span style={{ color: '#C2621F', fontSize: '12px', fontWeight: 700 }}> · à vérifier</span>}
+                {f.confidence === 'faible' && !f.user_set && <span style={{ color: '#C2621F', fontSize: '12px', fontWeight: 700 }}> · {t('à vérifier', 'to check')}</span>}
               </div>
               <button className="tap" onClick={() => setEditing(f)} style={{ backgroundColor: '#FFFFFF', borderColor: '#E3E4F0', borderRadius: '999px', borderStyle: 'solid', borderWidth: '1px', flexShrink: 0, paddingBlock: '5px', paddingInline: '12px' }}>
                 <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '14px', fontWeight: 600, lineHeight: '18px' }}>{f.grams_display}</div>
@@ -131,7 +133,7 @@ export default function PhotoConfirm({ nav }: ScreenProps) {
         </div>
       )}
       <div style={{ bottom: '34px', display: 'flex', flexDirection: 'column', gap: '10px', left: '22px', position: 'absolute', width: '346px' }}>
-        <PrimaryButton onClick={confirm} disabled={!hasItems || !!busy} style={{ width: '346px' }}>{busy === 'C’est noté…' ? busy : 'Oui, c’est ça'}</PrimaryButton>
+        <PrimaryButton onClick={confirm} disabled={!hasItems || !!busy} style={{ width: '346px' }}>{busy === noted ? busy : t('Oui, c’est ça', 'Yes, that’s right')}</PrimaryButton>
         <button
           className="tap"
           onClick={speak}
@@ -143,7 +145,7 @@ export default function PhotoConfirm({ nav }: ScreenProps) {
             <path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="#5B5BF0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '17px', fontWeight: 600, lineHeight: '22px' }}>
-            {busy && busy !== 'C’est noté…' ? 'Mo t’écoute…' : listening ? 'Je t’écoute…' : hasItems ? 'J’ai oublié un truc, je le dis' : 'Je dis ce qu’il y a dedans'}
+            {busy && busy !== noted ? t('Mo t’écoute…', 'Mo is listening…') : listening ? t('Je t’écoute…', 'I’m listening…') : hasItems ? t('J’ai oublié un truc, je le dis', 'I forgot something, I’ll say it') : t('Je dis ce qu’il y a dedans', 'I’ll say what’s in it')}
           </div>
         </button>
       </div>

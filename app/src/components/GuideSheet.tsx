@@ -2,6 +2,7 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { FONT, PrimaryButton } from '../ui';
 import type { GuideTopic } from '../guide';
+import { t } from '../lib/i18n';
 
 const text: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', lineHeight: '22px' };
 
@@ -42,7 +43,7 @@ export default function GuideSheet({ topic, onClose, onDone }: { topic: GuideTop
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <div style={{ fontSize: '34px', lineHeight: '40px' }}>{topic.emoji}</div>
             <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '24px', fontWeight: 800, lineHeight: '30px' }}>{topic.title}</div>
-            <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '14px', lineHeight: '19px' }}>{topic.sub} · {topic.minutes} min de lecture</div>
+            <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '14px', lineHeight: '19px' }}>{topic.sub} · {topic.minutes} {t('min de lecture', 'min read')}</div>
           </div>
           {topic.sections.map((s) => (
             <div key={s.heading} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -61,7 +62,7 @@ export default function GuideSheet({ topic, onClose, onDone }: { topic: GuideTop
             </div>
           ))}
           <button className="tap" onClick={() => setSources((v) => !v)} style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '13px', fontWeight: 600, textAlign: 'left' }}>
-            {sources ? 'Masquer les sources' : `Sources (${topic.sources.length}) ›`}
+            {sources ? t('Masquer les sources', 'Hide sources') : `${t('Sources', 'Sources')} (${topic.sources.length}) ›`}
           </button>
           {sources && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '-10px' }}>
@@ -71,11 +72,11 @@ export default function GuideSheet({ topic, onClose, onDone }: { topic: GuideTop
             </div>
           )}
           <div style={{ color: '#8A8DA8', fontFamily: FONT, fontSize: '12px', lineHeight: '17px' }}>
-            Ces fiches t’aident à comprendre. Pour ton traitement, suis ce que ton médecin t’a indiqué.
+            {t('Ces fiches t’aident à comprendre. Pour ton traitement, suis ce que ton médecin t’a indiqué.', 'These topics help you understand. For your treatment, follow what your doctor told you.')}
           </div>
         </div>
         <div style={{ flexShrink: 0, padding: '8px 22px 34px' }}>
-          <PrimaryButton onClick={() => close(onDone)}>J’ai compris</PrimaryButton>
+          <PrimaryButton onClick={() => close(onDone)}>{t('J’ai compris', 'Got it')}</PrimaryButton>
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 // 7 · Choisir son capteur (Paper U6-1)
 import type { CSSProperties } from 'react';
 import type { ScreenProps } from '../store';
+import { t } from '../lib/i18n';
 import { FONT, Img, PrimaryButton, ScreenRoot, StatusBar, TopBar } from '../ui';
 import { IMG } from '../data';
 
@@ -39,10 +40,10 @@ export default function CapteurChoix({ nav }: ScreenProps) {
       <div style={{ alignItems: 'center', display: 'flex', flexDirection: 'column', gap: '14px', paddingInline: '28px', paddingTop: '70px' }}>
         <Img className="pop" src={IMG.moAvatar} w={76} h={76} />
         <div className="rise" style={{ '--i': 1, color: '#2B2B3A', fontFamily: FONT, fontSize: '25px', fontWeight: 700, lineHeight: '31px', textAlign: 'center' } as CSSProperties}>
-          Connectons ton capteur
+          {t('Connectons ton capteur', 'Let’s connect your sensor')}
         </div>
         <div className="rise" style={{ '--i': 2, color: '#55586F', fontFamily: FONT, fontSize: '16px', lineHeight: '23px', textAlign: 'center' } as CSSProperties}>
-          Ça prend 10 secondes. Je récupère aussi tes dernières heures de données.
+          {t('Ça prend 10 secondes. Je récupère aussi tes dernières heures de données.', 'It takes 10 seconds. I’ll also pull in your last few hours of data.')}
         </div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingInline: '22px', paddingTop: '56px' }}>
@@ -67,23 +68,23 @@ export default function CapteurChoix({ nav }: ScreenProps) {
         <div style={{ paddingTop: '6px', textAlign: 'center' }}>
           <button
             className="tap"
-            onClick={() => nav.toast('On ajoute bientôt d’autres capteurs')}
+            onClick={() => nav.toast(t('On ajoute bientôt d’autres capteurs', 'More sensors are coming soon'))}
             style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '15px', fontWeight: 600, lineHeight: '18px', textAlign: 'center' }}
           >
-            J’ai un autre capteur
+            {t('J’ai un autre capteur', 'I have another sensor')}
           </button>
         </div>
       </div>
       <div style={{ alignItems: 'center', bottom: '34px', display: 'flex', flexDirection: 'column', gap: '14px', left: '22px', position: 'absolute', width: '346px' }}>
         <PrimaryButton onClick={() => nav.go('capteur-connexion')} style={{ width: '346px' }}>
-          {sel === 'libre' ? 'Connecter mon FreeStyle Libre' : 'Connecter mon Dexcom'}
+          {sel === 'libre' ? t('Connecter mon FreeStyle Libre', 'Connect my FreeStyle Libre') : t('Connecter mon Dexcom', 'Connect my Dexcom')}
         </PrimaryButton>
         <div style={{ alignItems: 'center', display: 'flex', gap: '6px' }}>
           <svg width="14" height="14" viewBox="0 0 24 24" style={{ display: 'inline-block', flexShrink: 0 }}>
             <rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="#7A7D96" strokeWidth="2" strokeLinecap="round" />
             <path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#7A7D96" strokeWidth="2" strokeLinecap="round" />
           </svg>
-          <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>Tes données restent privées et chiffrées</div>
+          <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>{t('Tes données restent privées et chiffrées', 'Your data stays private and encrypted')}</div>
         </div>
       </div>
     </ScreenRoot>

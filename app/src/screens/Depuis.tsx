@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from 'react';
 import type { ScreenProps } from '../store';
 import { FONT, MedicalNote, ScreenRoot, StatusBar, TopBar } from '../ui';
 import { Drop } from './Today';
+import { t } from '../lib/i18n';
 
 const card: CSSProperties = {
   alignItems: 'center', backgroundColor: '#FAFAFE', borderColor: '#EEF0F7', borderRadius: '24px', borderStyle: 'solid', borderWidth: '1px',
@@ -30,24 +31,24 @@ export default function Depuis({ nav }: ScreenProps) {
       <div style={{ alignItems: 'center', display: 'flex', flexDirection: 'column', gap: '14px', paddingInline: '28px', paddingTop: '150px' }}>
         <Drop size={56} id="depuis-drop" />
         <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '25px', fontWeight: 700, lineHeight: '31px', textAlign: 'center' }}>
-          Depuis quand vis-tu avec ton diabète ?
+          {t('Depuis quand vis-tu avec ton diabète ?', 'How long have you been living with diabetes?')}
         </div>
         <div style={{ backgroundColor: '#EEEEFE', borderRadius: '999px', paddingBlock: '6px', paddingInline: '14px' }}>
-          <div style={{ color: '#3434B8', fontFamily: FONT, fontSize: '15px', fontWeight: 500, lineHeight: '18px' }}>Une seule réponse</div>
+          <div style={{ color: '#3434B8', fontFamily: FONT, fontSize: '15px', fontWeight: 500, lineHeight: '18px' }}>{t('Une seule réponse', 'One answer only')}</div>
         </div>
       </div>
       <div style={{ display: 'flex', gap: '12px', paddingInline: '22px', paddingTop: '100px' }}>
         <button className="tap" onClick={pickNew} style={{ ...card, ...(picked ? cardSelected : null) }}>
           <div style={emoji}>🌱</div>
-          <div style={{ ...label, ...(picked ? { color: '#2B2B3A' } : null) }}>Je viens de l’apprendre</div>
+          <div style={{ ...label, ...(picked ? { color: '#2B2B3A' } : null) }}>{t('Je viens de l’apprendre', 'I just found out')}</div>
         </button>
         <button
           className="tap"
-          onClick={() => nav.toast('Parcours « diabète connu » : bientôt')}
+          onClick={() => nav.toast(t('Parcours « diabète connu » : bientôt', 'Path for people who’ve had diabetes a while: coming soon'))}
           style={{ ...card, opacity: picked ? 0.55 : 1 }}
         >
           <div style={emoji}>🗓️</div>
-          <div style={label}>Depuis un moment déjà</div>
+          <div style={label}>{t('Depuis un moment déjà', 'For a while now')}</div>
         </button>
       </div>
       <div style={{ bottom: '44px', left: '0px', position: 'absolute', width: '100%' }}>

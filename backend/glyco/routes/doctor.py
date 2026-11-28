@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from ..doctor import DoctorDesk, render_html
 from ..http import clean, get_service
+from ..i18n import tr
 from ..service import GlycoService
 
 router = APIRouter(tags=["médecin"])
@@ -37,7 +38,8 @@ def doctor_state(user_id: str, days: int = Query(14, ge=1, le=90), desk: DoctorD
 @router.post("/users/{user_id}/doctor/share", summary="Share the data with the medical team (needs consent)")
 def share(user_id: str, body: ShareIn, desk: DoctorDesk = Depends(get_desk)):
     if not body.consent:
-        raise HTTPException(400, "Il faut ton accord pour partager tes données avec l'équipe médicale.")
+        raise HTTPException(400, tr("Il faut ton accord pour partager tes données avec l'équipe médicale.",
+                                    "We need your OK before sharing your data with the medical team."))
     return clean(desk.share(user_id, body.days))
 
 
@@ -53,7 +55,7 @@ def send(user_id: str, body: MessageIn, desk: DoctorDesk = Depends(get_desk)):
 def get_share(share_id: str, desk: DoctorDesk = Depends(get_desk)):
     share = desk.get_share(share_id)
     if share is None:
-        raise HTTPException(404, "Partage introuvable.")
+        raise HTTPException(404, tr("Partage introuvable.", "Share not found."))
     return share
 
 
@@ -61,5 +63,5 @@ def get_share(share_id: str, desk: DoctorDesk = Depends(get_desk)):
 def view_share(share_id: str, desk: DoctorDesk = Depends(get_desk)):
     share = desk.get_share(share_id)
     if share is None:
-        raise HTTPException(404, "Partage introuvable.")
+        raise HTTPException(404, tr("Partage introuvable.", "Share not found."))
     return render_html(share)

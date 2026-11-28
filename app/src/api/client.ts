@@ -2,6 +2,8 @@
 // Server address: /api in the browser (forwarded to the backend by Vite, see vite.config.ts); in the iOS
 // app, VITE_API_URL set at build time (http://<IP of the Mac>:8000), which the person can change in the
 // app when the Mac's address changes (saved on the phone).
+import { lang, t } from '../lib/i18n';
+
 const DEFAULT_BASE: string = import.meta.env.VITE_API_URL ?? '/api';
 const KEY = 'glyco.server';
 
@@ -30,7 +32,7 @@ export class ApiError extends Error {
   }
 }
 
-const OFFLINE = 'Je n’arrive pas à joindre le serveur. Il est bien lancé ?';
+const offline = () => t('Je n’arrive pas à joindre le serveur. Il est bien lancé ?', 'I can’t reach the server. Is it running?');
 
 // FastAPI errors are {detail: "phrase"} (ours, written for people) or {detail: [validation errors]}.
 async function errorFrom(res: Response): Promise<ApiError> {
@@ -40,7 +42,7 @@ async function errorFrom(res: Response): Promise<ApiError> {
   } catch {
     // not JSON
   }
-  return new ApiError(res.status, res.status === 502 || res.status === 504 ? OFFLINE : `Erreur du serveur (${res.status})`);
+  return new ApiError(res.status, res.status === 502 || res.status === 504 ? offline() : t(`Erreur du serveur (${res.status})`, `Server error (${res.status})`));
 }
 
 async function request<T>(method: string, path: string, init: { json?: unknown; form?: FormData; timeoutMs?: number } = {}): Promise<T> {
@@ -51,11 +53,12 @@ async function request<T>(method: string, path: string, init: { json?: unknown; 
     res = await fetch(serverUrl() + path, {
       method,
       signal: ctrl.signal,
-      headers: init.json !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      // la langue de l'app : le backend répond dans la même (alertes, messages de Mo, erreurs)
+      headers: { 'Accept-Language': lang(), ...(init.json !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: init.form ?? (init.json !== undefined ? JSON.stringify(init.json) : undefined),
     });
   } catch (e) {
-    throw new ApiError(0, (e as Error).name === 'AbortError' ? 'Le serveur met trop de temps à répondre.' : OFFLINE);
+    throw new ApiError(0, (e as Error).name === 'AbortError' ? t('Le serveur met trop de temps à répondre.', 'The server is taking too long to answer.') : offline());
   } finally {
     window.clearTimeout(timer);
   }

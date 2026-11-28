@@ -11,7 +11,6 @@ export type Screen =
   | 'q-capteur' // 6 · Ton capteur
   | 'capteur-choix' // 7 · Choisir son capteur
   | 'capteur-connexion' // 8 · Connexion en cours (appelle le backend)
-  | 'capteur-ok' // 9 · C'est connecté
   | 'photo' // 10 · Appareil photo
   | 'photo-confirm' // 11 · Mo confirme le repas
   | 'photo-resultat' // 12 · Résultat repas + diabète

@@ -1,12 +1,16 @@
 // Qui l'app suit : le FreeStyle Libre réel (backend configuré avec le .env) ou une démo rejouée.
 import { glyco, type ConnectOptions, type Connection as BackendConnection } from './api';
 import type { Nav } from './store';
+import { t } from './lib/i18n';
 
-export const SOURCE_LABEL: Record<string, string> = {
-  librelinkup: 'Capteur FreeStyle Libre, en direct',
-  hupa_t1d: 'Démo · vraies données anonymisées (DT1)',
-  friend: 'Démo · Dexcom de notre ami',
-};
+export function sourceLabel(source: string): string {
+  switch (source) {
+    case 'librelinkup': return t('Capteur FreeStyle Libre, en direct', 'FreeStyle Libre sensor, live');
+    case 'hupa_t1d': return t('Démo · vraies données anonymisées (DT1)', 'Demo · real anonymised data (T1D)');
+    case 'friend': return t('Démo · Dexcom de notre ami', 'Demo · our friend’s Dexcom');
+    default: return source;
+  }
+}
 
 export async function connect(nav: Nav, opts: ConnectOptions = {}): Promise<BackendConnection> {
   const c = await glyco.connect({ sensor: nav.state.sensor, ...opts });

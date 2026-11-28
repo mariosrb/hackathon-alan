@@ -6,6 +6,7 @@ import { FONT, PrimaryButton, ScreenRoot, StatusBar, TopBar } from '../ui';
 import { doctor, type DoctorMessage, type DoctorState, type DoctorSummary } from '../api';
 import { StethoscopeIcon } from './Hub';
 import { haptic } from '../lib/native';
+import { t } from '../lib/i18n';
 import { hm, toDate } from '../lib/time';
 
 const card: CSSProperties = { backgroundColor: '#FAFAFE', border: '1px solid #EEF0F7', borderRadius: '22px', display: 'flex', flexDirection: 'column', gap: '10px', padding: '16px' };
@@ -25,13 +26,13 @@ export default function Medecin({ nav }: ScreenProps) {
   return (
     <ScreenRoot>
       <StatusBar />
-      <TopBar title="Médecin Alan" onBack={() => nav.back()} />
+      <TopBar title={t('Médecin Alan', 'Alan doctor')} onBack={() => nav.back()} />
       {!userId ? (
-        <Centered>Connecte d’abord ton capteur : le médecin a besoin de ta courbe pour t’aider.</Centered>
+        <Centered>{t('Connecte d’abord ton capteur : le médecin a besoin de ta courbe pour t’aider.', 'Connect your sensor first: the doctor needs your curve to help you.')}</Centered>
       ) : error ? (
         <Centered>{error}</Centered>
       ) : !state ? (
-        <Centered>Je prépare ton dossier…</Centered>
+        <Centered>{t('Je prépare ton dossier…', 'Getting your file ready…')}</Centered>
       ) : state.share ? (
         <Conversation nav={nav} userId={userId} state={state} onMessages={(messages) => setState({ ...state, messages })} />
       ) : (
@@ -69,12 +70,12 @@ function Consent({ userId, state, onShared, onError }: { userId: string; state: 
         <div style={{ alignItems: 'center', backgroundColor: '#EEF1FF', borderRadius: '999px', display: 'flex', height: '64px', justifyContent: 'center', width: '64px' }}>
           <StethoscopeIcon size={30} />
         </div>
-        <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '24px', fontWeight: 800, lineHeight: '30px' }}>Parle à un médecin Alan</div>
-        <div style={{ ...text, color: '#55586F' }}>Des médecins de l’équipe Alan te répondent par message, 7 j/7. Avec tes données, ils comprennent tout de suite ta situation.</div>
+        <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '24px', fontWeight: 800, lineHeight: '30px' }}>{t('Parle à un médecin Alan', 'Talk to an Alan doctor')}</div>
+        <div style={{ ...text, color: '#55586F' }}>{t('Des médecins de l’équipe Alan te répondent par message, 7 j/7. Avec tes données, ils comprennent tout de suite ta situation.', 'Doctors from the Alan team reply by message, 7 days a week. With your data, they understand your situation right away.')}</div>
       </div>
 
       <div className="rise" style={{ ...card, ['--i' as string]: 1 } as CSSProperties}>
-        <div style={{ ...text, fontWeight: 800 }}>Ce que tu partages · {preview.days} derniers jours</div>
+        <div style={{ ...text, fontWeight: 800 }}>{t(`Ce que tu partages · ${preview.days} derniers jours`, `What you’re sharing · last ${preview.days} days`)}</div>
         {preview.what.map((w) => (
           <div key={w} style={{ alignItems: 'start', display: 'flex', gap: '10px' }}>
             <Check />
@@ -97,24 +98,24 @@ function Consent({ userId, state, onShared, onError }: { userId: string; state: 
           )}
         </div>
         <div style={{ ...text, fontSize: '14px', lineHeight: '20px' }}>
-          J’accepte de partager ces données de santé avec l’équipe médicale Alan, pour qu’elle me réponde. Elles restent couvertes par le secret médical.
+          {t('J’accepte de partager ces données de santé avec l’équipe médicale Alan, pour qu’elle me réponde. Elles restent couvertes par le secret médical.', 'I agree to share this health data with the Alan medical team so they can reply to me. It remains covered by medical confidentiality.')}
         </div>
       </button>
 
       <PrimaryButton disabled={!agreed || busy} onClick={share}>
-        {busy ? 'Envoi de ton dossier…' : 'Partager et écrire au médecin'}
+        {busy ? t('Envoi de ton dossier…', 'Sending your file…') : t('Partager et écrire au médecin', 'Share and write to the doctor')}
       </PrimaryButton>
-      <div style={{ ...muted, textAlign: 'center' }}>En cas d’urgence, appelle le 15 (ou le 112).</div>
+      <div style={{ ...muted, textAlign: 'center' }}>{t('En cas d’urgence, appelle le 15 (ou le 112).', 'In an emergency, call 112 (or your local emergency number).')}</div>
     </div>
   );
 }
 
 function SummaryRow({ s }: { s: DoctorSummary }) {
   const items: [string, string][] = [
-    ['Dans ta zone', s.in_range_pct === null ? '—' : `${Math.round(s.in_range_pct)} %`],
-    ['Moyenne', s.mean_mgdl === null ? '—' : `${s.mean_mgdl}`],
-    ['Hypos', s.lows === null ? '—' : `${s.lows}`],
-    ['Repas', `${s.meals}`],
+    [t('Dans ta zone', 'In range'), s.in_range_pct === null ? '—' : `${Math.round(s.in_range_pct)} %`],
+    [t('Moyenne', 'Average'), s.mean_mgdl === null ? '—' : `${s.mean_mgdl}`],
+    [t('Hypos', 'Lows'), s.lows === null ? '—' : `${s.lows}`],
+    [t('Repas', 'Meals'), `${s.meals}`],
   ];
   return (
     <div style={{ display: 'flex', gap: '6px', paddingTop: '4px' }}>
@@ -174,8 +175,8 @@ function Conversation({ userId, state, onMessages }: { nav: ScreenProps['nav']; 
       >
         <Check />
         <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
-          <div style={{ color: '#2E7D46', fontFamily: FONT, fontSize: '14px', fontWeight: 700, lineHeight: '18px' }}>Dossier partagé le {sharedAt.getDate()}/{sharedAt.getMonth() + 1} à {hm(share.shared_at)}</div>
-          <div style={{ color: '#2E7D46', fontFamily: FONT, fontSize: '12px', lineHeight: '16px', opacity: 0.85 }}>Voir ce que reçoit le médecin ›</div>
+          <div style={{ color: '#2E7D46', fontFamily: FONT, fontSize: '14px', fontWeight: 700, lineHeight: '18px' }}>{t(`Dossier partagé le ${sharedAt.getDate()}/${sharedAt.getMonth() + 1} à ${hm(share.shared_at)}`, `File shared on ${sharedAt.getMonth() + 1}/${sharedAt.getDate()} at ${hm(share.shared_at)}`)}</div>
+          <div style={{ color: '#2E7D46', fontFamily: FONT, fontSize: '12px', lineHeight: '16px', opacity: 0.85 }}>{t('Voir ce que reçoit le médecin ›', 'See what the doctor receives ›')}</div>
         </div>
       </a>
       <div ref={listRef} className="hub-scroll" style={{ display: 'flex', flex: '1 1 0%', flexDirection: 'column', gap: '12px', minHeight: 0, overflowY: 'auto', padding: '14px 15px 110px' }}>
@@ -191,14 +192,14 @@ function Conversation({ userId, state, onMessages }: { nav: ScreenProps['nav']; 
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Écris au médecin…"
-          aria-label="Message au médecin"
+          placeholder={t('Écris au médecin…', 'Write to the doctor…')}
+          aria-label={t('Message au médecin', 'Message to the doctor')}
           style={{ background: 'transparent', border: 0, color: '#2B2B3A', flexGrow: 1, fontFamily: FONT, minWidth: 0, outline: 'none', padding: 0 }}
         />
         <button
           className="tap"
           type="submit"
-          aria-label="Envoyer"
+          aria-label={t('Envoyer', 'Send')}
           disabled={!draft.trim() || sending}
           style={{ alignItems: 'center', backgroundColor: '#5B5BF0', borderRadius: '999px', display: 'flex', flexShrink: 0, height: '42px', justifyContent: 'center', opacity: draft.trim() ? 1 : 0.4, width: '42px' }}
         >
@@ -216,7 +217,7 @@ function DoctorMsg({ m }: { m: DoctorMessage }) {
         <StethoscopeIcon size={16} />
       </div>
       <div style={{ backgroundColor: '#F1F1FE', borderRadius: '20px 20px 20px 6px', display: 'flex', flexDirection: 'column', gap: '4px', maxWidth: '280px', padding: '12px 14px' }}>
-        <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '12px', fontWeight: 700, lineHeight: '16px' }}>Équipe médicale Alan · {hm(m.ts)}</div>
+        <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '12px', fontWeight: 700, lineHeight: '16px' }}>{t('Équipe médicale Alan', 'Alan medical team')} · {hm(m.ts)}</div>
         <div style={text}>{m.text}</div>
       </div>
     </div>

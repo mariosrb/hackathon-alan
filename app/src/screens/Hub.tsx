@@ -7,14 +7,15 @@ import Aujourdhui from './hub/Aujourdhui';
 import Guide from './hub/Guide';
 import Repas from './hub/Repas';
 import Mo from './hub/Mo';
+import { t } from '../lib/i18n';
 
-const TITLES = { aujourdhui: 'Mon diabète', parcours: 'Mon guide', repas: 'Mes repas', mo: 'Parler à Mo' } as const;
+const titles = () => ({ aujourdhui: t('Mon diabète', 'My diabetes'), parcours: t('Mon guide', 'My guide'), repas: t('Mes repas', 'My meals'), mo: t('Parler à Mo', 'Talk to Mo') });
 
 export default function Hub({ nav }: ScreenProps) {
   const tab = nav.state.hubTab;
   return (
     <ScreenRoot>
-      <Header title={TITLES[tab]} small={tab === 'mo'} onBack={() => nav.go('today')} right={tab === 'mo' ? <DoctorButton onClick={() => nav.go('medecin')} /> : undefined} />
+      <Header title={titles()[tab]} small={tab === 'mo'} onBack={() => nav.go('today')} right={tab === 'mo' ? <DoctorButton onClick={() => nav.go('medecin')} /> : undefined} />
       {tab === 'aujourdhui' && <Aujourdhui nav={nav} />}
       {tab === 'parcours' && <Guide nav={nav} />}
       {tab === 'repas' && <Repas nav={nav} />}
@@ -30,11 +31,11 @@ function DoctorButton({ onClick }: { onClick: () => void }) {
     <button
       className="tap"
       onClick={onClick}
-      aria-label="Parler à un médecin Alan"
+      aria-label={t('Parler à un médecin Alan', 'Talk to an Alan doctor')}
       style={{ alignItems: 'center', backgroundColor: '#FFFFFF', border: '1px solid #ECEEF5', borderRadius: '999px', display: 'flex', flexShrink: 0, gap: '6px', height: '36px', paddingInline: '12px' }}
     >
       <StethoscopeIcon />
-      <span style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '14px', fontWeight: 700 }}>Médecin</span>
+      <span style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '14px', fontWeight: 700 }}>{t('Médecin', 'Doctor')}</span>
     </button>
   );
 }

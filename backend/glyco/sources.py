@@ -11,6 +11,7 @@ import pandas as pd
 from requests import HTTPError
 
 from . import features as F
+from .i18n import tr
 
 
 class LibreLinkUpSource:
@@ -49,7 +50,8 @@ class LibreLinkUpSource:
             client.authenticate()
         patients = client.get_patients()
         if not patients:
-            raise RuntimeError("Aucune personne ne partage ses données avec ce compte LibreLinkUp.")
+            raise RuntimeError(tr("Aucune personne ne partage ses données avec ce compte LibreLinkUp.",
+                                  "No one is sharing their data with this LibreLinkUp account yet."))
         self._client, self._patient = client, patients[min(self.patient_index, len(patients) - 1)]
 
     def _local(self, m) -> pd.Timestamp:
@@ -92,12 +94,13 @@ def load_recording(source: str, settings) -> tuple[pd.Series, pd.DataFrame | Non
     if source == "friend":
         path = Path(settings.friend_csv)
         if not path.exists():
-            raise FileNotFoundError(f"{path} introuvable (données privées de l'ami, non versionnées)")
+            raise FileNotFoundError(tr(f"{path} introuvable (données privées de l'ami, non versionnées)",
+                                       f"{path} not found (the friend's private data, not in the repo)"))
         d = pd.read_csv(path, parse_dates=["timestamp"])
         return d.set_index("timestamp")["glucose_mgdl"], None, "unknown"
     path = Path(settings.demo_dir) / f"{source}.csv"
     if not path.exists():
-        raise FileNotFoundError(f"{path} introuvable")
+        raise FileNotFoundError(tr(f"{path} introuvable", f"{path} not found"))
     d = pd.read_csv(path, parse_dates=["timestamp"]).set_index("timestamp")
     meals = None
     if "carbs" in d:

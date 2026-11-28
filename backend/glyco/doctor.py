@@ -15,6 +15,7 @@ import uuid
 
 import pandas as pd
 
+from .i18n import lang, tr
 from .service import GlycoService
 from .storage import iso
 
@@ -23,7 +24,7 @@ CREATE TABLE IF NOT EXISTS doctor_shares (
     id TEXT PRIMARY KEY, user_id TEXT, created_at TEXT, days INTEGER, payload TEXT
 );
 CREATE TABLE IF NOT EXISTS doctor_messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, ts TEXT, sender TEXT, text TEXT, share_id TEXT
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, ts TEXT, sender TEXT, text TEXT, share_id TEXT, text_en TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_doctor_messages_user ON doctor_messages (user_id, id);
 """
@@ -41,6 +42,25 @@ WHAT_IS_SHARED = [
     "Les alertes que Mo t’a envoyées",
 ]
 
+# English versions. The medical team's messages are stored in both languages (text, text_en).
+TEAM_EN = {"name": "Alan medical team", "title": "Doctors available 7 days a week by message"}
+WELCOME_EN = ("Hello! We’ve received your data from the last {days} days: your curve, your meals and Mo’s alerts. "
+              "A doctor from the team is looking at it and will answer you here. You can already write to us about "
+              "what worries you or what you’d like to understand.")
+ACK_EN = ("Thanks, got it. A doctor is looking at your question with your data and will answer you here, usually "
+          "within the hour during the day. If you feel unwell or your glucose stays below 54 mg/dL, call 15 (SAMU) "
+          "or 112.")
+WHAT_IS_SHARED_EN = [
+    "Your glucose curve and the time spent in your target range",
+    "Your averages, your variability and your lows",
+    "Your meals and how each one affected your glucose",
+    "The alerts Mo sent you",
+]
+
+
+def team() -> dict:
+    return TEAM_EN if lang() == "en" else TEAM
+
 
 class DoctorDesk:
     def __init__(self, service: GlycoService):
@@ -48,27 +68,30 @@ class DoctorDesk:
         self.storage = service.storage
         with self.storage._lock:
             self.storage._db.executescript(SCHEMA)
+            columns = {r["name"] for r in self.storage._db.execute("PRAGMA table_info(doctor_messages)")}
+            if "text_en" not in columns:  # databases created before the English version
+                self.storage._db.execute("ALTER TABLE doctor_messages ADD COLUMN text_en TEXT")
             self.storage._db.commit()
 
     # ---------- sharing ----------
     def preview(self, user_id: str, days: int = 14) -> dict:
         """What would be shared, before the person agrees."""
         report = self.service.report(user_id, days)
-        return {"days": days, "what": WHAT_IS_SHARED, "summary": self._summary(report, self._meals(user_id, days)),
-                "team": TEAM}
+        return {"days": days, "what": WHAT_IS_SHARED_EN if lang() == "en" else WHAT_IS_SHARED,
+                "summary": self._summary(report, self._meals(user_id, days)), "team": team()}
 
     def share(self, user_id: str, days: int = 14) -> dict:
         report = self.service.report(user_id, days)
         meals = self._meals(user_id, days)
         now = self.service.now_for(user_id)
         share_id = uuid.uuid4().hex[:10]
-        payload = {"id": share_id, "shared_at": now.isoformat(), "days": days, "team": TEAM,
+        payload = {"id": share_id, "shared_at": now.isoformat(), "days": days, "team": team(),
                    "summary": self._summary(report, meals), "report": report, "meals": meals}
         self.storage._exec("INSERT INTO doctor_shares (id, user_id, created_at, days, payload) VALUES (?,?,?,?,?)",
                            (share_id, user_id, iso(now), days, json.dumps(payload, default=_json_default)))
-        self._add(user_id, now, "doctor", WELCOME.format(days=days), share_id)
+        self._add(user_id, now, "doctor", WELCOME.format(days=days), share_id, WELCOME_EN.format(days=days))
         return {"share_id": share_id, "shared_at": payload["shared_at"], "summary": payload["summary"],
-                "team": TEAM, "messages": self.messages(user_id)}
+                "team": team(), "messages": self.messages(user_id)}
 
     def get_share(self, share_id: str) -> dict | None:
         rows = self.storage._query("SELECT payload FROM doctor_shares WHERE id = ?", (share_id,))
@@ -81,23 +104,33 @@ class DoctorDesk:
 
     # ---------- messages ----------
     def messages(self, user_id: str) -> list[dict]:
-        rows = self.storage._query("SELECT ts, sender, text, share_id FROM doctor_messages WHERE user_id = ? ORDER BY id",
-                                   (user_id,))
-        return [dict(r) for r in rows]
+        """The thread, in the request's language when the message has an English version."""
+        rows = self.storage._query("SELECT ts, sender, text, share_id, text_en FROM doctor_messages WHERE user_id = ? "
+                                   "ORDER BY id", (user_id,))
+        out = []
+        for r in rows:
+            m = dict(r)
+            en = m.pop("text_en")
+            if en and lang() == "en":
+                m["text"] = en
+            out.append(m)
+        return out
 
     def send(self, user_id: str, text: str) -> list[dict]:
         if self.last_share(user_id) is None:
-            raise PermissionError("Partage d’abord tes données avec l’équipe médicale.")
+            raise PermissionError(tr("Partage d’abord tes données avec l’équipe médicale.",
+                                     "Share your data with the medical team first."))
         now = self.service.now_for(user_id)
         history = self.messages(user_id)
         self._add(user_id, now, "me", text.strip())
         if not any(m["sender"] == "me" for m in history):  # first question: acknowledge, a doctor takes over
-            self._add(user_id, now + pd.Timedelta(seconds=1), "doctor", ACK)
+            self._add(user_id, now + pd.Timedelta(seconds=1), "doctor", ACK, text_en=ACK_EN)
         return self.messages(user_id)
 
-    def _add(self, user_id: str, ts, sender: str, text: str, share_id: str | None = None) -> None:
-        self.storage._exec("INSERT INTO doctor_messages (user_id, ts, sender, text, share_id) VALUES (?,?,?,?,?)",
-                           (user_id, iso(ts), sender, text, share_id))
+    def _add(self, user_id: str, ts, sender: str, text: str, share_id: str | None = None,
+             text_en: str | None = None) -> None:
+        self.storage._exec("INSERT INTO doctor_messages (user_id, ts, sender, text, share_id, text_en) "
+                           "VALUES (?,?,?,?,?,?)", (user_id, iso(ts), sender, text, share_id, text_en))
 
     # ---------- helpers ----------
     def _meals(self, user_id: str, days: int) -> list[dict]:
@@ -150,8 +183,9 @@ def render_html(share: dict) -> str:
         v = "—" if value is None else f"{value}{unit}"
         return f'<div class="stat"><div class="l">{e(label)}</div><div class="v">{e(v)}</div><div class="t">{e(target)}</div></div>'
 
+    hour = tr("{}h", "{}:00")
     hours = "".join(
-        f'<tr><td>{h["hour"]}h</td><td>{h["p5"]}</td><td>{h["p25"]}</td><td><b>{h["median"]}</b></td><td>{h["p75"]}</td><td>{h["p95"]}</td></tr>'
+        f'<tr><td>{hour.format(h["hour"])}</td><td>{h["p5"]}</td><td>{h["p25"]}</td><td><b>{h["median"]}</b></td><td>{h["p75"]}</td><td>{h["p95"]}</td></tr>'
         for h in rep.get("hourly_profile") or [])
     meals = "".join(
         f'<tr><td>{e(str(m["ts"])[:16].replace("T", " "))}</td><td>{e(m.get("label") or "")}</td><td>{e(m.get("description") or "")}</td>'
@@ -160,8 +194,10 @@ def render_html(share: dict) -> str:
     alerts = "".join(
         f'<li>{e(str(n["ts"])[:16].replace("T", " "))} · <b>{e(n["title"])}</b> · {e(n["message"])}</li>'
         for n in (rep.get("mo_notifications") or [])[:20])
-    return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dossier glycémie · {e(user.get("name") or "")}</title>
+    pct = tr(" %", "%")
+    shared_at = e(share["shared_at"][:16].replace("T", tr(" à ", " at ")))
+    return f"""<!doctype html><html lang="{lang()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{tr("Dossier glycémie", "Glucose record")} · {e(user.get("name") or "")}</title>
 <style>
 body{{font:15px/1.45 -apple-system,system-ui,sans-serif;color:#22222e;margin:0;background:#f6f5fb}}
 main{{max-width:900px;margin:0 auto;padding:28px 20px 60px}}
@@ -174,24 +210,24 @@ td,th{{padding:7px 10px;border-bottom:1px solid #f0f0f6;text-align:left;font-siz
 ul{{padding-left:18px}} footer{{margin-top:30px;color:#8a8da8;font-size:13px}}
 @media print{{body{{background:#fff}} .stat,table{{border:1px solid #ddd}}}}
 </style></head><body><main>
-<h1>Dossier glycémie partagé avec l’équipe médicale Alan</h1>
-<div class="sub">{e(user.get("name") or "")} · {e(user.get("diabetes_type") or "")} · {share["days"]} derniers jours · partagé le {e(share["shared_at"][:16].replace("T", " à "))}</div>
-<h2>Synthèse (consensus international sur le temps dans la cible)</h2>
+<h1>{tr("Dossier glycémie partagé avec l’équipe médicale Alan", "Glucose record shared with the Alan medical team")}</h1>
+<div class="sub">{e(user.get("name") or "")} · {e(user.get("diabetes_type") or "")} · {tr(f'{share["days"]} derniers jours · partagé le', f'last {share["days"]} days · shared on')} {shared_at}</div>
+<h2>{tr("Synthèse (consensus international sur le temps dans la cible)", "Summary (international consensus on time in range)")}</h2>
 <div class="grid">
-{stat("Temps dans la cible 70-180", s["in_range_pct"], " %", "objectif > 70 %")}
-{stat("Sous 70 mg/dL", s["below_70_pct"], " %", "objectif < 4 %")}
-{stat("Au-dessus de 180", s["above_180_pct"], " %", "objectif < 25 %")}
-{stat("Glycémie moyenne", s["mean_mgdl"], " mg/dL")}
-{stat("GMI (HbA1c estimée)", s["gmi_pct"], " %")}
-{stat("Variabilité (CV)", s["cv_pct"], " %", "objectif ≤ 36 %")}
-{stat("Hypos (< 70)", s["lows"], "", f"dont {s['severe_lows'] or 0} sous 54")}
-{stat("Capteur porté", s["sensor_coverage_pct"], " %", "idéal > 70 %")}
+{stat(tr("Temps dans la cible 70-180", "Time in range 70-180"), s["in_range_pct"], pct, tr("objectif > 70 %", "target > 70%"))}
+{stat(tr("Sous 70 mg/dL", "Below 70 mg/dL"), s["below_70_pct"], pct, tr("objectif < 4 %", "target < 4%"))}
+{stat(tr("Au-dessus de 180", "Above 180"), s["above_180_pct"], pct, tr("objectif < 25 %", "target < 25%"))}
+{stat(tr("Glycémie moyenne", "Mean glucose"), s["mean_mgdl"], " mg/dL")}
+{stat(tr("GMI (HbA1c estimée)", "GMI (estimated HbA1c)"), s["gmi_pct"], pct)}
+{stat(tr("Variabilité (CV)", "Variability (CV)"), s["cv_pct"], pct, tr("objectif ≤ 36 %", "target ≤ 36%"))}
+{stat(tr("Hypos (< 70)", "Lows (< 70)"), s["lows"], "", tr(f"dont {s['severe_lows'] or 0} sous 54", f"incl. {s['severe_lows'] or 0} below 54"))}
+{stat(tr("Capteur porté", "Sensor worn"), s["sensor_coverage_pct"], pct, tr("idéal > 70 %", "ideal > 70%"))}
 </div>
-<h2>Profil par heure (mg/dL, percentiles 5 · 25 · 50 · 75 · 95)</h2>
-<table><tr><th>Heure</th><th>P5</th><th>P25</th><th>Médiane</th><th>P75</th><th>P95</th></tr>{hours or '<tr><td colspan=6>Pas assez de données</td></tr>'}</table>
-<h2>Repas ({s["meals"]})</h2>
-<table><tr><th>Quand</th><th>Repas</th><th>Description</th><th>Glucides (g)</th><th>Avant</th><th>Pic 3 h</th></tr>{meals or '<tr><td colspan=6>Aucun repas noté</td></tr>'}</table>
-<h2>Alertes envoyées par Mo ({s["mo_alerts"]})</h2>
-<ul>{alerts or '<li>Aucune alerte</li>'}</ul>
-<footer>{e(rep.get("disclaimer") or "")} Données partagées avec le consentement explicite de la personne.</footer>
+<h2>{tr("Profil par heure", "Hourly profile")} (mg/dL, percentiles 5 · 25 · 50 · 75 · 95)</h2>
+<table><tr><th>{tr("Heure", "Hour")}</th><th>P5</th><th>P25</th><th>{tr("Médiane", "Median")}</th><th>P75</th><th>P95</th></tr>{hours or tr('<tr><td colspan=6>Pas assez de données</td></tr>', '<tr><td colspan=6>Not enough data</td></tr>')}</table>
+<h2>{tr("Repas", "Meals")} ({s["meals"]})</h2>
+<table><tr>{tr("<th>Quand</th><th>Repas</th><th>Description</th><th>Glucides (g)</th><th>Avant</th><th>Pic 3 h</th>", "<th>When</th><th>Meal</th><th>Description</th><th>Carbs (g)</th><th>Before</th><th>3 h peak</th>")}</tr>{meals or tr('<tr><td colspan=6>Aucun repas noté</td></tr>', '<tr><td colspan=6>No meals logged</td></tr>')}</table>
+<h2>{tr("Alertes envoyées par Mo", "Alerts sent by Mo")} ({s["mo_alerts"]})</h2>
+<ul>{alerts or tr('<li>Aucune alerte</li>', '<li>No alerts</li>')}</ul>
+<footer>{e(rep.get("disclaimer") or "")} {tr("Données partagées avec le consentement explicite de la personne.", "Data shared with the person’s explicit consent.")}</footer>
 </main></body></html>"""
