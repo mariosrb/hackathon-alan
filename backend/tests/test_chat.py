@@ -56,15 +56,18 @@ def test_chat_runs_tools_and_injects_status(setup):
     c, app, service = setup
     fake = use_fake(app, service, [
         ([tool("get_glucose", {"hours": 2})], "tool_use"),
-        ([text("Tu es stable, tout va bien.")], "end_turn"),
+        ([text("Tu es stable 👌\n\nTu as prévu de manger ?")], "end_turn"),
     ])
-    r = c.post("/users/u1/chat", json={"messages": [{"from": "mo", "text": "Salut !"}, {"from": "me", "text": "ça va ?"}]})
+    r = c.post("/users/u1/chat", json={"messages": [{"from": "mo", "text": "Salut !"}, {"from": "me", "text": "ça va ?"}],
+                                       "first_name": "Léa"})
     assert r.status_code == 200, r.text
-    assert r.json() == {"reply": "Tu es stable, tout va bien.", "tools_used": ["get_glucose"]}
+    assert r.json()["bubbles"] == ["Tu es stable 👌", "Tu as prévu de manger ?"]
+    assert r.json()["tools_used"] == ["get_glucose"]
 
     first = fake.requests[0]["messages"]
     assert first[0]["role"] == "user"  # opening Mo line gets a synthetic user turn before it
     assert first[-1]["content"][0]["text"].startswith("<etat_actuel>")
+    assert '"prenom": "Léa"' in first[-1]["content"][0]["text"]
     tool_result = fake.requests[1]["messages"][-1]["content"][0]
     assert tool_result["type"] == "tool_result" and '"readings"' in tool_result["content"]
 

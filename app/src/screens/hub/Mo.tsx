@@ -26,7 +26,13 @@ const answerFor = (text: string) => {
 
 // Vrai Mo : le backend répond avec Claude et la glycémie en direct. Les réponses écrites d'avance restent en
 // secours, pour que la démo marche même si le backend ou Claude ne répond pas.
-const askMo = async (userId: string, history: ChatMsg[]) => (await chat.send(userId, history)).reply;
+// Mo answers in several short bubbles (like the real Mo), shown one after the other
+const BUBBLE_DELAY_MS = 700;
+const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+const askMo = async (userId: string, history: ChatMsg[]): Promise<string[]> => {
+  const res = await chat.send(userId, history, USER.firstName);
+  return res.bubbles?.length ? res.bubbles : [res.reply];
+};
 
 const moBubble: CSSProperties = {
   backgroundColor: '#F1F1FE', borderBottomLeftRadius: '6px', borderBottomRightRadius: '20px', borderTopLeftRadius: '20px', borderTopRightRadius: '20px',
@@ -124,13 +130,18 @@ export default function Mo({ nav }: { nav: Nav }) {
     setTyping(true);
     // le message d'accueil n'est pas envoyé : la conversation envoyée commence par la première question
     const history = next.slice(next.findIndex((m) => m.from === 'me'));
-    let reply: string;
+    let bubbles: string[];
     try {
-      reply = await askMo(nav.state.connection?.userId ?? 'me', history);
-    } catch {
-      reply = answerFor(t);
+      bubbles = await askMo(nav.state.connection?.userId ?? 'me', history);
+    } catch (err) {
+      console.warn('[Mo] chat backend unreachable, scripted answer used:', err);
+      nav.toast('Mo est hors ligne : réponse de secours');
+      bubbles = [answerFor(t)];
     }
-    nav.set((s) => ({ chat: [...(s.chat.length ? s.chat : SEED), { from: 'mo', text: reply }] }));
+    for (const [k, text] of bubbles.entries()) {
+      if (k > 0) await wait(BUBBLE_DELAY_MS);
+      nav.set((s) => ({ chat: [...(s.chat.length ? s.chat : SEED), { from: 'mo', text }] }));
+    }
     setTyping(false);
   };
 
