@@ -40,6 +40,7 @@ export type AppState = {
   chat: ChatMsg[];
   guideRead: string[]; // fiches du guide déjà lues
   guideOpen?: string; // fiche ouverte (id), aussi depuis l'onglet Aujourd'hui
+  recentTips: string[]; // conseils « adoucir le pic » montrés récemment, pour varier
 };
 
 export const initialState: AppState = {
@@ -51,6 +52,7 @@ export const initialState: AppState = {
   photos: {},
   chat: [],
   guideRead: [],
+  recentTips: [],
 };
 
 export type Nav = {

@@ -1,5 +1,5 @@
 // 12 · Résultat repas + diabète (Paper 10C-1)
-import type { CSSProperties } from 'react';
+import { useEffect, useMemo, type CSSProperties } from 'react';
 import type { ScreenProps } from '../store';
 import { FONT, Img, PrimaryButton, ScreenRoot, StatusBar, TopBar } from '../ui';
 import { IMG } from '../data';
@@ -8,6 +8,7 @@ import GlucoseChart from '../components/GlucoseChart';
 import { usePolling } from '../hooks/usePolling';
 import { approxGrams, sumKnown } from '../lib/meals';
 import { hm } from '../lib/time';
+import { mealTips } from '../lib/tips';
 
 const tile: CSSProperties = {
   backgroundColor: '#FAFAFE', borderColor: '#EEF0F7', borderRadius: '20px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', flexBasis: '0%',
@@ -34,6 +35,18 @@ export default function PhotoResultat({ nav }: ScreenProps) {
   const { data: glucose } = usePolling(() => (userId ? glyco.glucose(userId, 1) : null), 600000, userId);
   const when = meal?.eaten_at ? hm(meal.eaten_at.slice(0, 19)) : '';
   const known = fc?.inputs?.personal_profile;
+  const startGlucose = fc?.current?.glucose_mgdl ?? null;
+  // conseils pour CE repas ; on évite ceux déjà montés pour les derniers repas
+  const tips = useMemo(
+    () => (meal ? mealTips(meal, startGlucose, peak?.glucose_mgdl ?? null, nav.state.recentTips) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [meal?.id],
+  );
+  const light = (meal?.totals.carbs_g ?? 0) < 20;
+  useEffect(() => {
+    if (tips.length) nav.set((s) => ({ recentTips: [...tips.map((t) => t.id), ...s.recentTips.filter((id) => !tips.some((t) => t.id === id))].slice(0, 9) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meal?.id]);
 
   const watch = () => {
     nav.toast('C’est noté, je surveille ta courbe');
@@ -55,6 +68,7 @@ export default function PhotoResultat({ nav }: ScreenProps) {
     <ScreenRoot>
       <StatusBar />
       <TopBar title="Mon repas" onBack={() => nav.back()} />
+      <div className="hub-scroll" style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', paddingBottom: '150px' }}>
       <div className="rise" style={{ alignItems: 'center', display: 'flex', gap: '12px', paddingInline: '18px', paddingTop: '8px' }}>
         {photo ? (
           <div style={{ backgroundImage: `url(${photo})`, backgroundPosition: '50%', backgroundSize: 'cover', borderRadius: '16px', flexShrink: 0, height: '52px', width: '52px' }} />
@@ -106,18 +120,17 @@ export default function PhotoResultat({ nav }: ScreenProps) {
       <div className="rise" style={{ '--i': 3, display: 'flex', flexDirection: 'column', gap: '8px', paddingInline: '15px', paddingTop: '12px' } as CSSProperties}>
         <div style={{ alignItems: 'center', display: 'flex', gap: '8px', paddingInline: '4px' }}>
           <Img src={IMG.moAvatar} w={26} h={26} />
-          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '18px' }}>Pour adoucir le pic</div>
+          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '18px' }}>{light ? 'Bon à savoir' : 'Pour adoucir le pic'}</div>
         </div>
-        <div style={tip}>
-          <div style={tipIcon}><div style={emoji}>🥗</div></div>
-          <div style={tipText}>Commence par des légumes si tu en as : ça ralentit la montée.</div>
-        </div>
-        <div style={tip}>
-          <div style={tipIcon}><div style={emoji}>🚶</div></div>
-          <div style={tipText}>10 min de marche après le repas aident à redescendre.</div>
-        </div>
+        {tips.map((t) => (
+          <div key={t.id} style={tip}>
+            <div style={tipIcon}><div style={emoji}>{t.emoji}</div></div>
+            <div style={tipText}>{t.text}</div>
+          </div>
+        ))}
       </div>
-      <div style={{ alignItems: 'center', bottom: '30px', display: 'flex', flexDirection: 'column', gap: '10px', left: '22px', position: 'absolute', width: '346px' }}>
+      </div>
+      <div style={{ alignItems: 'center', backgroundImage: 'linear-gradient(180deg, #FFFFFF00 0%, #FFFFFF 22%)', bottom: '0px', display: 'flex', flexDirection: 'column', gap: '10px', left: '0px', padding: '24px 22px 30px', position: 'absolute', width: '100%' }}>
         <PrimaryButton onClick={watch} style={{ width: '346px' }}>
           <svg width="18" height="18" viewBox="0 0 24 24" style={{ display: 'inline-block', flexShrink: 0 }}>
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />

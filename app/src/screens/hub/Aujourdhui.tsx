@@ -146,7 +146,7 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
         </div>
       )}
 
-      {summary && <DayCard s={summary} idx={3} />}
+      {summary && <DayCard s={summary} idx={3} onInfo={() => nav.set({ hubTab: 'parcours', guideOpen: 'temps-cible' })} />}
 
       {insights.length > 0 && (
         <div className="rise" style={{ ...card, ['--i' as string]: 4 } as CSSProperties}>
@@ -191,12 +191,12 @@ const big: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '20px
 const RANGE = { low: '#D9475A', in: '#4CB86A', high: '#F0A04B' };
 
 // Bilan du jour : temps dans la zone (objectif > 70 %), moyenne, plus haut, plus bas.
-function DayCard({ s, idx }: { s: DaySummary; idx: number }) {
+function DayCard({ s, idx, onInfo }: { s: DaySummary; idx: number; onInfo: () => void }) {
   return (
     <div className="rise" style={{ ...card, ['--i' as string]: idx } as CSSProperties}>
       <div style={{ alignItems: 'baseline', display: 'flex', justifyContent: 'space-between' }}>
-        <div style={cardTitle}>Ta journée</div>
-        <div style={small}>depuis minuit</div>
+        <div style={cardTitle}>Ta journée <span style={{ ...small, fontWeight: 600 }}>· depuis minuit</span></div>
+        <button className="tap" onClick={onInfo} style={{ ...small, color: '#5B5BF0', fontWeight: 700 }}>C’est quoi ? ›</button>
       </div>
       <div style={{ alignItems: 'baseline', display: 'flex', gap: '8px' }}>
         <div style={{ color: '#2E7D46', fontFamily: FONT, fontSize: '34px', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: '40px' }}>{s.inRangePct} %</div>

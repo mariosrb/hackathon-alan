@@ -7,7 +7,7 @@ export const grams = (v: number | null | undefined) => (v === null || v === unde
 
 // Total d'un nutriment sur les aliments connus. meal/ met le total à null dès qu'un aliment n'a pas de valeur
 // (ex. une sauce estimée) ; ici on additionne ce qu'on connaît et on le signale par « ≈ ».
-type Nutrient = 'fat_g' | 'protein_g' | 'kcal';
+type Nutrient = 'fat_g' | 'protein_g' | 'fiber_g' | 'kcal';
 export function sumKnown(items: { nutrients?: Partial<Record<Nutrient, number | null>> | null }[], key: Nutrient) {
   const values = items.map((i) => i.nutrients?.[key]).filter((v): v is number => typeof v === 'number');
   if (!values.length) return { value: null, partial: false };
