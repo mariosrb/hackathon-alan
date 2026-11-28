@@ -11,7 +11,9 @@ Confidence = Literal["haute", "moyenne", "faible"]
 
 class SeenItem(BaseModel):
     name: str
+    name_en: str = Field("", description="Natural English name of the food (always fill it)")
     tag_label: str
+    tag_label_en: str = Field("", description="English label (always fill it)")
     ciqual_query: str
     grams: int
     grams_low: int
@@ -25,12 +27,15 @@ class SeenItem(BaseModel):
 class PhotoReading(BaseModel):
     is_meal: bool
     dish_name: str
+    dish_name_en: str = Field("", description="English name of the meal (always fill it)")
     items: list[SeenItem]
 
 
 class NewItem(BaseModel):
     name: str
+    name_en: str = Field("", description="Natural English name of the food (always fill it)")
     tag_label: str
+    tag_label_en: str = Field("", description="English label (always fill it)")
     ciqual_query: str
     grams: int
     grams_low: int
@@ -50,6 +55,7 @@ class VoiceEdit(BaseModel):
     understood: bool
     changes: list[VoiceChange]
     reply: str
+    reply_en: str = Field("", description="The reply in natural English (always fill it)")
 
 
 # ---------- What the API sends to the app ----------
@@ -60,6 +66,7 @@ class Tag(BaseModel):
     label: str
     x: float
     y: float
+    label_en: Optional[str] = None  # English label; None for meals saved before the app was bilingual
 
 
 class Nutrients(BaseModel):
@@ -86,7 +93,8 @@ class GramsEditor(BaseModel):
 
 class MealItem(BaseModel):
     id: str
-    name: str
+    name: str  # French: the CIQUAL lookup uses it
+    name_en: Optional[str] = None  # English display name; None for old meals: show `name`
     tag: Optional[Tag]  # None for items added by voice (nothing to point at on the photo)
     grams: int
     grams_range: tuple[int, int]
@@ -108,7 +116,8 @@ class Totals(BaseModel):
 
 
 class MoMessage(BaseModel):
-    message: str  # "Voilà ce que je vois. Tu confirmes ?"
+    message: str  # "Voilà ce que je vois. Tu confirmes ?", in the language of the request
+    message_en: Optional[str] = None  # stored English version (the API sends `message` in the request's language)
 
 
 class PhotoInfo(BaseModel):
@@ -123,11 +132,12 @@ class Meal(BaseModel):
     eaten_at: Optional[datetime]
     is_meal: bool
     dish_name: str
+    dish_name_en: Optional[str] = None
     photo: Optional[PhotoInfo]
     items: list[MealItem]
     totals: Totals
     mo: MoMessage
-    edit_hint: str = "Touche une quantité pour la modifier"
+    edit_hint: str = "Touche une quantité pour la modifier"  # "Tap a quantity to edit it" in English
 
 
 class MealEvent(BaseModel):

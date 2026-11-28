@@ -150,3 +150,20 @@ export function LangSwitch({ style }: { style?: CSSProperties }) {
     </div>
   );
 }
+
+// Le petit drapeau en haut à droite : montre la langue actuelle, un toucher passe à l'autre
+export function FlagSwitch({ style }: { style?: CSSProperties }) {
+  const lang = useLang();
+  const next = lang === 'en' ? 'fr' : 'en';
+  return (
+    <button
+      className="tap"
+      onClick={() => setLang(next)}
+      aria-label={lang === 'en' ? 'Passer en français' : 'Switch to English'}
+      style={{ alignItems: 'center', backgroundColor: '#FFFFFF', border: '1px solid #ECEEF5', borderRadius: '999px', boxShadow: '#1E1E3C1F 0px 4px 12px -6px',
+        display: 'flex', flexShrink: 0, fontSize: '20px', height: '40px', justifyContent: 'center', lineHeight: '22px', width: '40px', ...style }}
+    >
+      {lang === 'en' ? '🇬🇧' : '🇫🇷'}
+    </button>
+  );
+}

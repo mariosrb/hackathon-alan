@@ -1,7 +1,7 @@
 // 0 · Today d'Alan + ligne « Mon diabète » (artboard Paper F1-1)
 import type { CSSProperties } from 'react';
 import type { ScreenProps } from '../store';
-import { Chevron, FONT, LangSwitch, ScreenRoot, StatusBar } from '../ui';
+import { Chevron, FlagSwitch, FONT, ScreenRoot, StatusBar } from '../ui';
 import { t } from '../lib/i18n';
 
 const row: CSSProperties = {
@@ -63,7 +63,7 @@ export default function Today({ nav }: ScreenProps) {
           <div style={{ alignItems: 'center', backgroundColor: '#FFFFFFB3', borderRadius: '14px', display: 'flex', flexShrink: 0, height: '40px', justifyContent: 'center', width: '40px' }}>
             <div style={{ backgroundImage: 'radial-gradient(circle farthest-corner at 35% 30% in oklab, #8C8CFF 0%, #3B3BC9 100%)', borderRadius: '999px', flexShrink: 0, height: '18px', width: '18px' }} />
           </div>
-          <LangSwitch />
+          <FlagSwitch />
         </div>
         <div style={{ alignItems: 'baseline', display: 'flex', justifyContent: 'space-between', paddingInline: '20px', paddingTop: '22px' }}>
           <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '22px', fontWeight: 700, lineHeight: '28px' }}>500 berries today</div>
