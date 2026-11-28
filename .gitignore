@@ -3,3 +3,4 @@
 scripts/thryve/out/
 scripts/libre/out/
 scripts/mo/.venv/
+__pycache__/
