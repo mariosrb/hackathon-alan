@@ -77,3 +77,9 @@ input { font: inherit; }
 /* Ligne de visée qui balaie la zone de scan */
 .scan-line { animation: scan-line 1.6s ease-in-out infinite alternate; }
 @keyframes scan-line { from { transform: translateY(-70px); opacity: 0.5; } to { transform: translateY(70px); opacity: 1; } }
+
+/* Le halo de Mo sur l'accueil : il respire doucement, à la couleur de la situation (--aura) */
+.mo-halo { position: relative; flex-shrink: 0; border-radius: 999px; }
+.mo-halo::before { content: ""; position: absolute; inset: -8px; border-radius: 999px; background: var(--aura); opacity: 0.5; filter: blur(8px); animation: mo-breathe 4s ease-in-out infinite; transition: background 0.6s; }
+.mo-halo > * { position: relative; border-radius: 999px; box-shadow: 0 0 0 4px var(--aura); transition: box-shadow 0.6s; }
+@keyframes mo-breathe { 50% { transform: scale(1.1); opacity: 0.8; } }

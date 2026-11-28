@@ -18,6 +18,10 @@ type Props = {
   height?: number;
   showFutureLabel?: boolean;
   zoneLabels?: boolean; // noms des zones (Hyper, Ta zone, Hypo) dans le graphique
+  // « calm » (accueil) : un seul fond doux pour ta zone, trait sombre qui ne se colore que hors zone,
+  // prévision estompée, repas en petits points. Le détail reste dans la vue en grand (variant « full »).
+  variant?: 'full' | 'calm';
+  zoneTint?: string; // couleur du fond de ta zone en mode calm (suit l'humeur de Mo)
 };
 
 const VIOLET = '#5B5BF0';
@@ -37,8 +41,9 @@ const hm = (t: number) => {
 
 export default function GlucoseChart({
   readings, now, curve, pastHours = 3, futureMinutes = 120, meals = [], marks = [], width = 326, height = 170, showFutureLabel = true,
-  zoneLabels = true,
+  zoneLabels = true, variant = 'full', zoneTint = '#EEF8F1',
 }: Props) {
+  const calm = variant === 'calm';
   const tNow = ms(now);
   const t0 = tNow - pastHours * 3600_000;
   const t1 = tNow + (curve?.length ? futureMinutes : 0) * 60_000;
@@ -47,11 +52,11 @@ export default function GlucoseChart({
 
   // échelle fixe, élargie par paliers seulement si la glycémie dépasse vraiment
   const peak = Math.max(0, ...past.map((r) => r.glucose_mgdl), ...future.map((p) => p.median));
-  const yMax = peak > 340 ? 400 : peak > 290 ? 350 : peak > 240 ? 300 : 250;
-  const yMin = 40;
-  const plotW = width - AXIS_W;
+  const yMax = calm ? (peak > 260 ? 320 : peak > 192 ? 260 : 200) : peak > 340 ? 400 : peak > 290 ? 350 : peak > 240 ? 300 : 250;
+  const yMin = calm ? 50 : 40;
+  const plotW = calm ? width : width - AXIS_W;
   const top = 8;
-  const bottom = height - 22;
+  const bottom = height - (calm ? 20 : 22);
   const x = (t: number) => ((t - t0) / Math.max(1, t1 - t0)) * plotW;
   const y = (v: number) => bottom - ((Math.min(Math.max(v, yMin), yMax) - yMin) / (yMax - yMin)) * (bottom - top);
   const line = (pts: [number, number][]) => pts.map(([px, py], k) => `${k ? 'L' : 'M'}${px.toFixed(1)} ${py.toFixed(1)}`).join(' ');
@@ -62,7 +67,8 @@ export default function GlucoseChart({
     return best?.glucose_mgdl;
   };
 
-  const zones = (
+  const calmZone = <rect x="0" y={y(HIGH)} width={plotW} height={y(LOW) - y(HIGH)} rx="10" fill={zoneTint} />;
+  const zones = calm ? calmZone : (
     <>
       <rect x="0" y={top} width={plotW} height={y(HIGH) - top} rx="10" fill={ZONES.hyper.fill} />
       <rect x="0" y={y(HIGH)} width={plotW} height={y(LOW) - y(HIGH)} fill={ZONES.target.fill} />
@@ -109,6 +115,36 @@ export default function GlucoseChart({
     { t: t0 + (tNow - t0) / 2, anchor: 'middle' },
   ];
   const ticks = wanted.reduce<typeof wanted>((kept, tk) => (kept.some((k) => Math.abs(x(k.t) - x(tk.t)) < 62) ? kept : [...kept, tk]), []);
+
+  if (calm) {
+    const INK = '#2B2B3A';
+    const colorOf = (v: number) => (v < LOW ? '#D9475A' : v > HIGH ? '#E8892F' : INK);
+    const goesLow = fut.some((p) => p.median < LOW);
+    return (
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'block', flexShrink: 0, overflow: 'visible' }}>
+        {zones}
+        {band && <path d={band} fill={INK} style={{ opacity: 0.06 }} />}
+        {past.slice(1).map((r, k) => (
+          <line key={r.time} x1={x(ms(past[k].time))} y1={y(past[k].glucose_mgdl)} x2={x(ms(r.time))} y2={y(r.glucose_mgdl)}
+            stroke={colorOf(r.glucose_mgdl)} strokeWidth="3" strokeLinecap="round" />
+        ))}
+        {futPath && <path d={futPath} fill="none" stroke={goesLow ? '#D9475A' : INK} strokeOpacity={goesLow ? 0.7 : 0.35} strokeWidth="2.6" strokeLinecap="round" strokeDasharray="2 5" />}
+        {meals
+          .filter((m) => ms(m.time) >= t0 && ms(m.time) <= tNow)
+          .map((m) => {
+            const v = valueAt(ms(m.time));
+            return v === undefined ? null : <circle key={m.time} cx={x(ms(m.time))} cy={y(v)} r="4" fill="#FFFFFF" stroke={INK} strokeWidth="1.6" />;
+          })}
+        <circle cx={xNow} cy={y(last.glucose_mgdl)} r="5.5" fill={colorOf(last.glucose_mgdl)} stroke="#FFFFFF" strokeWidth="2.5" />
+        {ticks.map((tk) => (
+          <text key={tk.t} x={x(tk.t)} y={height - 4} textAnchor={tk.anchor} fontFamily="Nunito Sans Variable" fontSize="11"
+            fontWeight={tk.strong ? 700 : 500} fill={tk.strong ? INK : '#A3A6B8'}>
+            {tk.strong && fut.length ? 'Maintenant' : hm(tk.t)}
+          </text>
+        ))}
+      </svg>
+    );
+  }
 
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'block', flexShrink: 0, overflow: 'visible' }}>
