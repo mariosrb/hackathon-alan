@@ -2,10 +2,14 @@
 import { useState, type CSSProperties } from 'react';
 import type { Nav } from '../../store';
 import { FONT, Img } from '../../ui';
-import { IMG, LIVE, type Meal } from '../../data';
+import { IMG } from '../../data';
+import { glyco, type MealOutcome } from '../../api';
+import { usePolling } from '../../hooks/usePolling';
+import { isMeal, mealEmoji } from '../../lib/meals';
+import { hm, sameDay, toDate } from '../../lib/time';
 
 const i = (n: number) => ({ ['--i' as string]: n }) as CSSProperties;
-const DAYS = ['Aujourd’hui', 'Hier', 'Jeu. 26'] as const;
+const WEEKDAY = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
 
 const card: CSSProperties = {
   backgroundColor: '#FAFAFE', borderColor: '#EEF0F7', borderRadius: '22px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', flexDirection: 'column',
@@ -16,43 +20,48 @@ const pillText: CSSProperties = { color: '#55586F', fontFamily: FONT, fontSize: 
 const title: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '18px' };
 const sub: CSSProperties = { color: '#6B6E85', fontFamily: FONT, fontSize: '13px', lineHeight: '16px' };
 
-const isLunch = (m: Meal) => m.id === 'dej' || m.label.toLowerCase().startsWith('déj');
+// prévu vs réel : « comme prévu » quand le pic réel est à moins de 30 mg/dL de la prévision
+const asPredicted = (m: MealOutcome) =>
+  m.status === 'ok' && m.peak_mgdl !== null && m.predicted_peak_mgdl !== null && Math.abs(m.peak_mgdl - m.predicted_peak_mgdl) <= 30;
 
-function MealCard({ meal, idx }: { meal: Meal; idx: number }) {
+function MealCard({ meal, idx, photo, current }: { meal: MealOutcome; idx: number; photo?: string; current?: string }) {
+  const emoji = mealEmoji(meal.label);
+  const predicted = meal.predicted_peak_mgdl && meal.predicted_peak_time ? `~${meal.predicted_peak_mgdl} vers ${hm(meal.predicted_peak_time)}` : '—';
+  const real = meal.peak_mgdl ? `${meal.peak_mgdl}${meal.peak_time ? ` à ${hm(meal.peak_time)}` : ''}` : '—';
   return (
     <div className="rise" style={{ ...card, ...i(idx) }}>
       <div style={{ alignItems: 'center', display: 'flex', gap: '12px' }}>
-        {meal.emoji && !meal.photo ? (
+        {!photo ? (
           <div style={{ alignItems: 'center', backgroundColor: '#FFF1E6', borderRadius: '14px', display: 'flex', flexShrink: 0, height: '48px', justifyContent: 'center', width: '48px' }}>
-            <div style={{ color: '#000000', fontFamily: '"Inter", system-ui, sans-serif', fontSize: '22px', lineHeight: '28px' }}>{meal.emoji}</div>
+            <div style={{ color: '#000000', fontFamily: '"Inter", system-ui, sans-serif', fontSize: '22px', lineHeight: '28px' }}>{emoji}</div>
           </div>
         ) : (
           <div
             style={{
-              backgroundImage: `url(${meal.photo ?? IMG.pasta})`, backgroundPosition: '50%', backgroundSize: 'cover', borderRadius: '14px', flexShrink: 0, height: '48px', width: '48px',
+              backgroundImage: `url(${photo})`, backgroundPosition: '50%', backgroundSize: 'cover', borderRadius: '14px', flexShrink: 0, height: '48px', width: '48px',
             }}
           />
         )}
         <div style={{ display: 'flex', flexBasis: '0%', flexDirection: 'column', flexGrow: 1, gap: '2px' }}>
           <div style={title}>
-            {meal.label} · {meal.time}
+            {meal.label} · {hm(meal.ts)}
           </div>
           <div style={sub}>
-            {meal.detail} · {meal.carbs} g de glucides
+            {meal.description ?? 'Repas'}{meal.carbs !== null ? ` · ${Math.round(meal.carbs)} g de glucides` : ''}{meal.insulin ? ` · ${meal.insulin} U` : ''}
           </div>
         </div>
       </div>
       <div style={{ alignItems: 'center', display: 'flex', gap: '8px' }}>
         <div style={pill}>
           <div style={pillText}>
-            Prévu <span style={{ color: '#2B2B3A', fontWeight: 700 }}>{meal.predicted}</span>
+            Prévu <span style={{ color: '#2B2B3A', fontWeight: 700 }}>{predicted}</span>
           </div>
         </div>
         {meal.status === 'ok' ? (
           <>
             <div style={pill}>
               <div style={pillText}>
-                Réel <span style={{ color: '#2B2B3A', fontWeight: 700 }}>{meal.real}</span>
+                Réel <span style={{ color: '#2B2B3A', fontWeight: 700 }}>{real}</span>
               </div>
             </div>
             <div style={{ alignItems: 'center', backgroundColor: '#4CB86A', borderRadius: '999px', display: 'flex', flexShrink: 0, height: '26px', justifyContent: 'center', width: '26px' }}>
@@ -63,7 +72,7 @@ function MealCard({ meal, idx }: { meal: Meal; idx: number }) {
           </>
         ) : (
           <div style={{ ...pill, backgroundColor: '#FFF1E6' }}>
-            <div style={{ color: '#C2621F', fontFamily: FONT, fontSize: '12px', fontWeight: 700, lineHeight: '16px' }}>En cours · {LIVE.value} ↗</div>
+            <div style={{ color: '#C2621F', fontFamily: FONT, fontSize: '12px', fontWeight: 700, lineHeight: '16px' }}>En cours{current ? ` · ${current}` : ''}</div>
           </div>
         )}
       </div>
@@ -93,14 +102,30 @@ function Placeholder({ label, onClick, idx }: { label: string; onClick: () => vo
 
 export default function Repas({ nav }: { nav: Nav }) {
   const [day, setDay] = useState(0);
-  const meals = nav.state.meals;
-  const hasLunch = meals.some(isLunch);
-  const toCamera = () => { nav.set({ photoUrl: undefined }); nav.go('photo'); };
+  const { connection, status, photos } = nav.state;
+  const userId = connection?.userId;
+  const { data, error } = usePolling(() => (userId ? glyco.meals(userId, 72) : null), connection?.mode === 'demo' ? 8000 : 30000, userId);
+  const toCamera = () => { nav.set({ photoUrl: undefined, draft: undefined }); nav.go('photo'); };
+
+  const now = status?.now ? toDate(status.now) : new Date();
+  const days = [0, 1, 2].map((k) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - k));
+  const labels = days.map((d, k) => (k === 0 ? 'Aujourd’hui' : k === 1 ? 'Hier' : `${WEEKDAY[d.getDay()]} ${d.getDate()}`));
+  const ofDay = (data ?? []).filter((m) => isMeal(m) && sameDay(toDate(m.ts), days[day]));
+  const fc = status?.forecast;
+  const current = fc?.current ? `${fc.current.glucose_mgdl} ${fc.trend?.arrow ?? ''}` : undefined;
+  const done = ofDay.filter((m) => m.status === 'ok' && m.predicted_peak_mgdl !== null);
+  const summary = !userId
+    ? 'Connecte ton capteur, puis photographie tes repas : je te montre leur effet sur ta courbe.'
+    : error && !data ? error
+    : done.length === 0 ? 'Plus tu photographies tes repas, plus mes estimations collent à toi.'
+    : done.every(asPredicted) ? 'Tes derniers repas ont fait réagir ton corps comme prévu. Plus tu photographies, plus mes estimations collent à toi.'
+    : 'Certains repas t’ont fait réagir un peu différemment de ma prévision : j’apprends de chaque repas.';
+  const slots = new Set(ofDay.map((m) => m.label));
 
   return (
     <>
       <div style={{ display: 'flex', gap: '8px', paddingInline: '15px', paddingTop: '14px' }}>
-        {DAYS.map((d, k) => {
+        {labels.map((d, k) => {
           const on = k === day;
           return (
             <button key={d} className="tap" onClick={() => setDay(k)} style={{ backgroundColor: on ? '#5B5BF0' : '#F4F4FA', borderRadius: '999px', paddingBlock: '9px', paddingInline: '16px' }}>
@@ -110,30 +135,23 @@ export default function Repas({ nav }: { nav: Nav }) {
         })}
       </div>
 
-      {day === 0 ? (
-        <>
-          <div
-            className="rise"
-            style={{
-              alignItems: 'center', backgroundColor: '#F1F1FE', borderRadius: '20px', display: 'flex', gap: '10px', marginLeft: '15px', marginRight: '15px', marginTop: '14px',
-              paddingBlock: '12px', paddingInline: '14px', ...i(0),
-            }}
-          >
-            <Img src={IMG.moAvatar} w={36} h={36} />
-            <div style={{ color: '#2B2B3A', flexBasis: '0%', flexGrow: 1, fontFamily: FONT, fontSize: '14px', lineHeight: '19px' }}>
-              Ce matin, ton corps a réagi <span style={{ fontWeight: 700 }}>comme prévu</span>. Plus tu photographies, plus mes estimations collent à toi.
-            </div>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingInline: '15px', paddingTop: '16px' }}>
-            {meals.map((m, k) => (
-              <MealCard key={m.id} meal={m} idx={k + 1} />
-            ))}
-            {!hasLunch && <Placeholder label="Déjeuner" onClick={toCamera} idx={meals.length + 1} />}
-            <Placeholder label="Dîner" onClick={toCamera} idx={meals.length + 2} />
-          </div>
-        </>
-      ) : (
-        <div key={day} style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingInline: '15px', paddingTop: '16px' }}>
+      <div
+        className="rise"
+        style={{
+          alignItems: 'center', backgroundColor: '#F1F1FE', borderRadius: '20px', display: 'flex', gap: '10px', marginLeft: '15px', marginRight: '15px', marginTop: '14px',
+          paddingBlock: '12px', paddingInline: '14px', ...i(0),
+        }}
+      >
+        <Img src={IMG.moAvatar} w={36} h={36} />
+        <div style={{ color: '#2B2B3A', flexBasis: '0%', flexGrow: 1, fontFamily: FONT, fontSize: '14px', lineHeight: '19px' }}>{summary}</div>
+      </div>
+      <div key={day} style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '110px', overflowY: 'auto', paddingInline: '15px', paddingTop: '16px', scrollbarWidth: 'none' }}>
+        {ofDay.map((m, k) => (
+          <MealCard key={m.id} meal={m} idx={k + 1} photo={m.details ? photos[m.details.id] : undefined} current={current} />
+        ))}
+        {day === 0 && !slots.has('Déjeuner') && now.getHours() < 16 && <Placeholder label="Déjeuner" onClick={toCamera} idx={ofDay.length + 1} />}
+        {day === 0 && !slots.has('Dîner') && <Placeholder label="Dîner" onClick={toCamera} idx={ofDay.length + 2} />}
+        {day > 0 && ofDay.length === 0 && (
           <div className="rise" style={{ ...card, alignItems: 'center', flexDirection: 'row', gap: '12px' }}>
             <div style={{ alignItems: 'center', backgroundColor: '#F4F4FA', borderRadius: '14px', display: 'flex', flexShrink: 0, height: '48px', justifyContent: 'center', width: '48px' }}>
               <div style={{ color: '#000000', fontFamily: '"Inter", system-ui, sans-serif', fontSize: '22px', lineHeight: '28px' }}>🍽️</div>
@@ -143,8 +161,8 @@ export default function Repas({ nav }: { nav: Nav }) {
               <div style={sub}>Les repas que tu photographies apparaîtront ici, avec ta courbe.</div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </>
   );
 }

@@ -1,8 +1,10 @@
 // 10 · Photo du repas (Paper XW-1)
-import { useRef, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import type { ScreenProps } from '../store';
 import { FONT, Img, ScreenRoot, StatusBar } from '../ui';
 import { IMG } from '../data';
+import { meals, type MealDraft } from '../api';
+import { dictate } from '../lib/speech';
 
 const isTouch = () => typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0) && window.matchMedia('(pointer: coarse)').matches;
 
@@ -10,17 +12,36 @@ export default function Photo({ nav }: ScreenProps) {
   const camRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
   const photo = nav.state.photoUrl ?? IMG.pasta;
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const open = async (work: Promise<MealDraft>, label: string, photoUrl?: string) => {
+    setBusy(label);
+    try {
+      const draft = await work;
+      nav.set({ draft, photoUrl });
+      nav.go('photo-confirm');
+    } catch (e) {
+      nav.toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // pouvoir reprendre la même photo
     if (!file) return;
-    nav.set({ photoUrl: URL.createObjectURL(file) });
-    nav.go('photo-confirm');
+    const url = URL.createObjectURL(file);
+    nav.set({ photoUrl: url });
+    open(meals.analyzePhoto(file, file.name || 'repas.jpg'), 'Mo regarde ton assiette…', url);
   };
 
-  const shoot = () => {
-    if (isTouch()) camRef.current?.click();
-    else nav.go('photo-confirm');
+  // Sur téléphone : appareil photo ; sur ordinateur : choisir une photo
+  const shoot = () => (isTouch() ? camRef : galRef).current?.click();
+
+  const voice = async () => {
+    const text = await dictate('Dis-moi ce que tu manges (ex. « des pâtes bolo et un yaourt »)');
+    if (text) open(meals.describe(text), `« ${text} »`, undefined);
   };
 
   return (
@@ -63,10 +84,7 @@ export default function Photo({ nav }: ScreenProps) {
           </button>
           <button
             className="tap"
-            onClick={() => {
-              nav.toast('Dis : « des pâtes bolo » (démo)');
-              nav.go('photo-confirm');
-            }}
+            onClick={voice}
             style={{ alignItems: 'center', display: 'flex', flexDirection: 'column', flexShrink: 0, gap: '6px', width: '64px' }}
           >
             <div style={{ alignItems: 'center', backgroundColor: '#FFFFFF2E', borderRadius: '999px', display: 'flex', flexShrink: 0, height: '48px', justifyContent: 'center', width: '48px' }}>
@@ -79,6 +97,18 @@ export default function Photo({ nav }: ScreenProps) {
           </button>
         </div>
       </div>
+      {busy && (
+        <div style={{ alignItems: 'center', backgroundColor: '#0A0A14B3', display: 'flex', flexDirection: 'column', gap: '18px', inset: 0, justifyContent: 'center', position: 'absolute', zIndex: 10 }}>
+          <Img className="pop" src={IMG.moAvatar} w={72} h={72} />
+          <div style={{ alignItems: 'center', display: 'flex', gap: '7px' }}>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="wave" style={{ ['--i' as string]: i, backgroundColor: '#FFFFFF', borderRadius: '999px', height: '8px', width: '8px' }} />
+            ))}
+          </div>
+          <div style={{ color: '#FFFFFF', fontFamily: FONT, fontSize: '17px', fontWeight: 600, lineHeight: '22px', maxWidth: '280px', textAlign: 'center' }}>{busy}</div>
+          <div style={{ color: '#FFFFFFB3', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>Ça prend une dizaine de secondes</div>
+        </div>
+      )}
     </ScreenRoot>
   );
 }

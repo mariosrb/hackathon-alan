@@ -8,6 +8,7 @@ Le chat de Mo est branché : voir [Le chat de Mo](#le-chat-de-mo). La suite du R
 
 | Dossier | Rôle | Doc |
 |---|---|---|
+| `app/` | L'app : web app et **app iOS** (Capacitor), branchée sur le backend | [app/README.md](app/README.md) |
 | `backend/` | API FastAPI « Glyco » : capteur, prévision, alertes de Mo, repas, rapport médecin | [backend/README.md](backend/README.md) |
 | `meal/` | Photo de repas → aliments, grammes, glucides (table CIQUAL de l'ANSES), monté dans le backend | [meal/README.md](meal/README.md) |
 | `app/` | Prototype cliquable « Mon diabète » (React + Vite), écran de chat avec Mo | [app/README.md](app/README.md) |
@@ -44,6 +45,18 @@ curl -X POST localhost:8000/demo/replay -H 'content-type: application/json' \
 ```
 
 L'utilisateur s'appelle alors `demo`. Avec le vrai capteur Libre configuré (voir `backend/README.md`), c'est `me`. `GET /users` liste les personnes disponibles.
+
+## Lancer l'app (web ou iPhone)
+
+Backend lancé avec `--host 0.0.0.0` pour que l'iPhone le joigne en Wi‑Fi, puis :
+
+```bash
+cd app && npm install
+npm run dev     # web app : http://localhost:5173
+npm run ios     # app iOS : build avec l'IP du Mac, ouvre Xcode → ▶︎ Run (simulateur ou iPhone)
+```
+
+Détails (signature Xcode, changer d'adresse de serveur) : [app/README.md](app/README.md).
 
 ## Les données accessibles au chatbot
 
@@ -169,7 +182,7 @@ L'onglet Mo de l'app (`app/src/screens/hub/Mo.tsx`) envoie la conversation à `P
 
 - Code : `backend/glyco/chat.py` (boucle d'outils), `backend/glyco/routes/chat.py` (route), prompt de Mo dans `backend/glyco/prompts/mo_chat.md` (à modifier pour changer son ton ou ses règles).
 - Accès à Claude, dans `.env` à la racine : passerelle Qovery `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` (Coding key en local, App key une fois déployé) et `MO_MODEL=claude-sonnet`. Ou une clé Anthropic `ANTHROPIC_API_KEY`.
-- Front : `VITE_API_URL` (défaut `http://localhost:8000`) et `VITE_MO_USER` (défaut `me`, la personne au capteur ; `demo` pour le replay).
+- Front : l'appel passe par `app/src/api/chat.ts`, avec la même adresse de serveur que le reste de l'app (`/api` en web, l'IP du Mac dans l'app iOS) et la personne connectée (`me` avec le vrai capteur, `demo` en démo).
 
 ```bash
 curl -X POST localhost:8000/users/me/chat -H 'content-type: application/json' \

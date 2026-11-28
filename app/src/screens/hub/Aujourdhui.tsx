@@ -1,13 +1,63 @@
-// 13 · Mon diabète · Aujourd'hui
-import { useState } from 'react';
+// 13 · Mon diabète · Aujourd'hui : glycémie en direct, prévision, message de Mo, alerte du moment.
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Nav } from '../../store';
-import { Chevron, FONT, Img } from '../../ui';
-import { IMG, LIVE } from '../../data';
+import { Chevron, FONT, Img, PrimaryButton } from '../../ui';
+import { IMG } from '../../data';
+import { glyco, type Signal, type Status } from '../../api';
+import GlucoseChart from '../../components/GlucoseChart';
+import { usePolling } from '../../hooks/usePolling';
+import { isMeal, mealEmoji } from '../../lib/meals';
 
-type NowState = 'open' | 'going' | 'hidden';
+const TREND_STYLE: Record<string, { bg: string; fg: string; path: string }> = {
+  '↑': { bg: '#FFF1E6', fg: '#C2621F', path: 'M7 12V2M2.5 6.5L7 2l4.5 4.5' },
+  '↗': { bg: '#FFF1E6', fg: '#C2621F', path: 'M3 10l7-7M5 3h5v5' },
+  '→': { bg: '#EAF7EE', fg: '#2E7D46', path: 'M2 7h10M8 3l4 4-4 4' },
+  '↘': { bg: '#EEF1FF', fg: '#3D4FC4', path: 'M3 4l7 7M10 6v5H5' },
+  '↓': { bg: '#EEF1FF', fg: '#3D4FC4', path: 'M7 2v10M2.5 7.5L7 12l4.5-4.5' },
+};
+const CARD_COLOR: Record<string, string> = { urgent: '#D9475A', warning: '#5B5BF0', info: '#5B5BF0' };
 
 export default function Aujourdhui({ nav }: { nav: Nav }) {
-  const [now, setNow] = useState<NowState>('open');
+  const conn = nav.state.connection;
+  const userId = conn?.userId;
+  const every = conn?.mode === 'demo' ? 4000 : 20000; // la démo rejoue une mesure toutes les 5 s
+  const status = usePolling(() => (userId ? glyco.status(userId) : null), every, userId);
+  const glucose = usePolling(() => (userId ? glyco.glucose(userId, 3) : null), every, userId);
+  const meals = usePolling(() => (userId ? glyco.meals(userId, 6) : null), every * 3, userId);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const seen = useRef<Set<number> | null>(null);
+  const { set, toast } = nav;
+
+  // statut partagé avec les autres onglets (Mo, Repas) + notification quand Mo envoie un message
+  useEffect(() => {
+    const s: Status | undefined = status.data;
+    if (!s) return;
+    set({ status: s });
+    const ids = new Set(s.notifications_24h.map((n) => n.id));
+    if (seen.current) {
+      const fresh = s.notifications_24h.find((n) => !seen.current!.has(n.id));
+      if (fresh) toast(`${fresh.title} · ${fresh.message.split('.')[0]}.`);
+    }
+    seen.current = ids;
+  }, [status.data, set, toast]);
+
+  if (!userId) {
+    return (
+      <div className="rise" style={{ display: 'flex', flexDirection: 'column', gap: '14px', margin: '14px 15px 0', padding: '18px', backgroundColor: '#FAFAFE', border: '1px solid #EEF0F7', borderRadius: '24px' }}>
+        <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '17px', fontWeight: 700, lineHeight: '22px' }}>Connecte ton capteur pour voir ta courbe</div>
+        <PrimaryButton onClick={() => nav.go('capteur-choix')}>Connecter mon capteur</PrimaryButton>
+      </div>
+    );
+  }
+
+  const s = status.data ?? nav.state.status;
+  const fc = s?.forecast;
+  const current = fc?.current;
+  const trend = TREND_STYLE[fc?.trend?.arrow ?? ''] ?? TREND_STYLE['→'];
+  const signal: Signal | undefined = s?.active_signals.find((x) => !dismissed.includes(x.kind));
+  const doctor = s?.doctor_suggestions.find((x) => !dismissed.includes(x.kind));
+  const in60 = fc?.status === 'ok' ? fc.curve?.find((p) => p.minutes === 60) : undefined; // si l'alerte est déjà dans la carte « Maintenant »
+  const mealMarks = (meals.data ?? []).filter(isMeal).map((m) => ({ time: m.ts, emoji: mealEmoji(m.label) }));
 
   return (
     <>
@@ -21,80 +71,66 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
       >
         <div style={{ alignItems: 'center', display: 'flex', justifyContent: 'space-between' }}>
           <div style={{ alignItems: 'baseline', display: 'flex', gap: '6px' }}>
-            <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '40px', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: '48px' }}>{LIVE.value}</div>
+            <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '40px', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: '48px' }}>{current?.glucose_mgdl ?? '—'}</div>
             <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>mg/dL</div>
           </div>
-          <div style={{ alignItems: 'center', backgroundColor: '#FFF1E6', borderRadius: '999px', display: 'flex', gap: '6px', paddingBlock: '6px', paddingInline: '12px' }}>
-            <svg width="14" height="14" viewBox="0 0 14 14" style={{ display: 'inline-block', flexShrink: 0 }}>
-              <path d="M3 10l7-7M5 3h5v5" fill="none" stroke="#C2621F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <div style={{ color: '#C2621F', fontFamily: FONT, fontSize: '14px', fontWeight: 700, lineHeight: '18px' }}>{LIVE.trendLabel}</div>
-          </div>
+          {fc?.trend && (
+            <div style={{ alignItems: 'center', backgroundColor: trend.bg, borderRadius: '999px', display: 'flex', gap: '6px', paddingBlock: '6px', paddingInline: '12px' }}>
+              <svg width="14" height="14" viewBox="0 0 14 14" style={{ display: 'inline-block', flexShrink: 0 }}>
+                <path d={trend.path} fill="none" stroke={trend.fg} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <div style={{ color: trend.fg, fontFamily: FONT, fontSize: '14px', fontWeight: 700, lineHeight: '18px' }}>{capitalize(fc.trend.label)}</div>
+            </div>
+          )}
         </div>
-        <svg className="draw" width="326" height="104" viewBox="0 0 326 104" style={{ display: 'inline-block', flexShrink: 0 }}>
-          <rect x="0" y="40" width="326" height="36" rx="8" fill="#EEEEFE" />
-          <path d="M180 50 C200 36 215 18 235 16 C255 14 270 30 290 44 C305 52 315 56 326 58 L326 74 C315 72 305 68 290 62 C270 50 255 40 235 40 C215 42 200 52 180 50 Z" fill="#5B5BF0" style={{ opacity: 0.14 }} />
-          <path className="main" d="M0 62 C30 61 60 60 90 60 C120 60 135 62 150 60 C165 58 172 54 180 50" fill="none" stroke="#5B5BF0" strokeWidth="3.5" strokeLinecap="round" />
-          <path d="M180 50 C200 40 215 28 235 28 C255 28 270 40 290 52 C305 60 315 64 326 66" fill="none" stroke="#5B5BF0" strokeWidth="3" strokeLinecap="round" strokeDasharray="6 6" />
-          <circle cx="150" cy="60" r="10" fill="#5B5BF0" />
-          <text x="144" y="64" fontFamily="Nunito Sans" fontSize="11" fontWeight="800" fill="#FFFFFF">🍝</text>
-          <circle cx="180" cy="50" r="6" fill="#5B5BF0" stroke="#FFFFFF" strokeWidth="3" />
-          <text x="0" y="100" fontFamily="Nunito Sans" fontSize="11" fill="#8A8DA8">10h</text>
-          <text x="150" y="100" fontFamily="Nunito Sans" fontSize="11" fill="#8A8DA8">12h30</text>
-          <text x="226" y="100" fontFamily="Nunito Sans" fontSize="11" fill="#8A8DA8">13h30</text>
-          <text x="302" y="100" fontFamily="Nunito Sans" fontSize="11" fill="#8A8DA8">15h</text>
-        </svg>
+        {glucose.data ? (
+          <GlucoseChart readings={glucose.data.readings} now={glucose.data.now} curve={fc?.status === 'ok' ? fc.curve : undefined} meals={mealMarks} />
+        ) : (
+          <div style={{ height: '104px' }} />
+        )}
         <div style={{ alignItems: 'start', display: 'flex', gap: '10px', paddingTop: '2px' }}>
           <Img src={IMG.moAvatar} w={30} h={30} />
           <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', lineHeight: '20px' }}>
-            <span style={{ fontWeight: 700 }}>Tes penne de midi</span> (≈ 82 g de glucides) te font monter. Pic vers ~210 à 13h30, puis tu redescends. C’est attendu, pas d’inquiétude.
+            {status.error && !s ? status.error : !s ? 'Je regarde ta courbe…'
+              : signal && in60 ? <>Dans une heure, je te vois vers <span style={{ fontWeight: 700 }}>{in60.median} mg/dL</span> (entre {in60.low} et {in60.high}).</>
+              : s.mo.severity === 'ok' ? s.mo.message : <><span style={{ fontWeight: 700 }}>{s.mo.title}.</span> {s.mo.message}</>}
           </div>
         </div>
       </div>
 
-      {/* Carte « Maintenant » */}
-      {now === 'open' && (
+      {/* Carte « Maintenant » : l'alerte du moment, s'il y en a une */}
+      {signal && (
         <div
           className="rise"
           style={{
-            backgroundColor: '#5B5BF0', borderRadius: '24px', display: 'flex', flexDirection: 'column', gap: '10px', marginLeft: '15px', marginRight: '15px',
+            backgroundColor: CARD_COLOR[signal.severity] ?? '#5B5BF0', borderRadius: '24px', display: 'flex', flexDirection: 'column', gap: '10px', marginLeft: '15px', marginRight: '15px',
             marginTop: '12px', padding: '16px', ['--i' as string]: 1,
           }}
         >
-          <div style={{ color: '#C9C9FF', fontFamily: FONT, fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', lineHeight: '16px', textTransform: 'uppercase' }}>Maintenant</div>
-          <div style={{ color: '#FFFFFF', fontFamily: FONT, fontSize: '18px', fontWeight: 700, lineHeight: '24px' }}>
-            Une marche de 10 min maintenant adoucirait ton pic d’environ 30.
-          </div>
+          <div style={{ color: '#FFFFFFB3', fontFamily: FONT, fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', lineHeight: '16px', textTransform: 'uppercase' }}>Maintenant · {signal.title}</div>
+          <div style={{ color: '#FFFFFF', fontFamily: FONT, fontSize: '16px', fontWeight: 700, lineHeight: '22px' }}>{signal.message}</div>
           <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
             <button
               className="tap"
-              onClick={() => { setNow('going'); nav.toast('Super ! Je te préviens quand tu redescends 🚶'); }}
+              onClick={() => { setDismissed((d) => [...d, signal.kind]); nav.toast('C’est noté, je surveille avec toi'); }}
               style={{ backgroundColor: '#FFFFFF', borderRadius: '999px', paddingBlock: '10px', paddingInline: '18px' }}
             >
-              <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '18px' }}>J’y vais</div>
+              <div style={{ color: CARD_COLOR[signal.severity] ?? '#5B5BF0', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '18px' }}>C’est noté</div>
             </button>
-            <button className="tap" onClick={() => setNow('hidden')} style={{ backgroundColor: '#FFFFFF2E', borderRadius: '999px', paddingBlock: '10px', paddingInline: '18px' }}>
-              <div style={{ color: '#FFFFFF', fontFamily: FONT, fontSize: '15px', fontWeight: 600, lineHeight: '18px' }}>Pas maintenant</div>
+            <button className="tap" onClick={() => setDismissed((d) => [...d, signal.kind])} style={{ backgroundColor: '#FFFFFF2E', borderRadius: '999px', paddingBlock: '10px', paddingInline: '18px' }}>
+              <div style={{ color: '#FFFFFF', fontFamily: FONT, fontSize: '15px', fontWeight: 600, lineHeight: '18px' }}>Masquer</div>
             </button>
           </div>
         </div>
       )}
-      {now === 'going' && (
-        <div
-          className="pop"
-          style={{
-            alignItems: 'center', backgroundColor: '#EAF7EE', borderRadius: '20px', display: 'flex', gap: '10px', marginLeft: '15px', marginRight: '15px',
-            marginTop: '12px', paddingBlock: '12px', paddingInline: '14px',
-          }}
-        >
-          <div style={{ alignItems: 'center', backgroundColor: '#4CB86A', borderRadius: '999px', display: 'flex', flexShrink: 0, height: '26px', justifyContent: 'center', width: '26px' }}>
-            <svg width="12" height="12" viewBox="0 0 20 20" style={{ display: 'inline-block', flexShrink: 0 }}>
-              <path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+
+      {/* Suggestion de voir son médecin */}
+      {doctor && (
+        <div className="rise" style={{ alignItems: 'center', backgroundColor: '#FFF1E6', borderRadius: '20px', display: 'flex', gap: '10px', margin: '12px 15px 0', padding: '12px 14px', ['--i' as string]: 2 } as CSSProperties}>
+          <div style={{ color: '#2B2B3A', flexGrow: 1, fontFamily: FONT, fontSize: '14px', lineHeight: '19px' }}>
+            <span style={{ fontWeight: 700 }}>{doctor.title}.</span> {doctor.message}
           </div>
-          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', fontWeight: 600, lineHeight: '18px' }}>
-            Marche en cours. Je te préviens quand tu redescends.
-          </div>
+          <button className="tap" onClick={() => setDismissed((d) => [...d, doctor.kind])} aria-label="Masquer" style={{ color: '#C2621F', fontFamily: FONT, fontSize: '18px', fontWeight: 700 }}>×</button>
         </div>
       )}
 
@@ -104,7 +140,7 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
         onClick={() => nav.set({ hubTab: 'parcours' })}
         style={{
           alignItems: 'center', borderColor: '#EEF0F7', borderRadius: '20px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', gap: '12px', marginLeft: '15px',
-          marginRight: '15px', marginTop: '12px', paddingBlock: '12px', paddingInline: '14px', ['--i' as string]: 2,
+          marginRight: '15px', marginTop: '12px', paddingBlock: '12px', paddingInline: '14px', ['--i' as string]: 3,
         }}
       >
         <div style={{ alignItems: 'center', borderColor: '#5B5BF0', borderRadius: '999px', borderStyle: 'solid', borderWidth: '3px', display: 'flex', flexShrink: 0, height: '32px', justifyContent: 'center', width: '32px' }}>
@@ -119,3 +155,5 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
     </>
   );
 }
+
+const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

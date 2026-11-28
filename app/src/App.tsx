@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isBare } from './lib/platform';
 
 // Taille de l'écran de l'iPhone (celle des maquettes) + l'épaisseur du cadre.
 const PHONE_W = 390;
 const PHONE_H = 844;
 const BEZEL = 12;
 
-// L'app s'affiche toujours dans un iPhone ; on le réduit si la fenêtre est trop petite.
-function usePhoneScale() {
+// Sur ordinateur, l'app s'affiche dans un iPhone dessiné (réduit si la fenêtre est petite). Dans l'app iOS
+// (Capacitor) ou sur un téléphone, elle prend tout l'écran : l'écran 390×844 des maquettes est mis à
+// l'échelle de l'appareil, sans cadre.
+
+function usePhoneScale(bare: boolean) {
   const compute = () => {
     const w = document.documentElement.clientWidth || window.innerWidth;
     const h = window.visualViewport?.height ?? window.innerHeight;
+    if (bare) return Math.min(w / PHONE_W, h / PHONE_H);
     return Math.min(1, (h - 32) / (PHONE_H + BEZEL * 2), (w - 32) / (PHONE_W + BEZEL * 2));
   };
   const [scale, setScale] = useState(compute);
@@ -44,12 +49,14 @@ import Photo from './screens/Photo';
 import PhotoConfirm from './screens/PhotoConfirm';
 import PhotoResultat from './screens/PhotoResultat';
 import Hub from './screens/Hub';
+import BackendPanel from './components/BackendPanel';
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('today');
   const [state, setState] = useState<AppState>(initialState);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const scale = usePhoneScale();
+  const [bare] = useState(isBare);
+  const scale = usePhoneScale(bare);
   const history = useRef<Screen[]>([]);
   const toastTimer = useRef<number | undefined>(undefined);
 
@@ -94,17 +101,17 @@ export default function App() {
   })();
 
   return (
-    <div className="stage">
-      <div className="phone-slot" style={{ width: (PHONE_W + BEZEL * 2) * scale, height: (PHONE_H + BEZEL * 2) * scale }}>
-        <div className="phone" style={{ transform: `scale(${scale})`, left: BEZEL * scale, top: BEZEL * scale }}>
-          <div className="notch" />
+    <div className={bare ? 'stage bare' : 'stage'}>
+      <div className="phone-slot" style={bare ? { width: PHONE_W * scale, height: PHONE_H * scale } : { width: (PHONE_W + BEZEL * 2) * scale, height: (PHONE_H + BEZEL * 2) * scale }}>
+        <div className={bare ? 'phone bare' : 'phone'} style={{ transform: `scale(${scale})`, left: bare ? 0 : BEZEL * scale, top: bare ? 0 : BEZEL * scale }}>
+          {!bare && <div className="notch" />}
           <div className="screen" key={screen + (screen === 'hub' ? state.hubTab : '')}>
             {view}
           </div>
           {toastMsg && <div className="toast">{toastMsg}</div>}
         </div>
       </div>
-      <div className="hint">
+      {!bare && <div className="hint">
         <b>Alan · Mon diabète</b>
         <br />
         Prototype cliquable du hackathon. Tape sur <b>« Mon diabète »</b> pour lancer l’onboarding.
@@ -113,7 +120,8 @@ export default function App() {
         <button className="tap" style={{ color: '#5B5BF0', fontWeight: 700 }} onClick={() => { history.current = []; setState(initialState); setScreen('today'); }}>
           ↺ Recommencer la démo
         </button>
-      </div>
+        <BackendPanel nav={nav} />
+      </div>}
     </div>
   );
 }

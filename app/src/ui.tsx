@@ -1,5 +1,8 @@
 // Briques communes, copiées à l'identique des maquettes Paper.
 import type { CSSProperties, ReactNode } from 'react';
+import { isBare } from './lib/platform';
+
+const BARE = isBare();
 
 export const FONT = '"Nunito Sans", system-ui, sans-serif';
 
@@ -28,7 +31,8 @@ export function ScreenRoot({ style, children }: { style?: CSSProperties; childre
 
 export function StatusBar({ color = '#1A1A1A', time = '12:05' }: { color?: string; time?: string }) {
   return (
-    <div style={{ alignItems: 'center', display: 'flex', justifyContent: 'space-between', paddingBottom: '10px', paddingInline: '28px', paddingTop: '18px', flexShrink: 0 }}>
+    // sur un vrai téléphone, la vraie barre d'état s'affiche : on garde seulement la place qu'elle occupe
+    <div style={{ alignItems: 'center', display: 'flex', justifyContent: 'space-between', paddingBottom: '10px', paddingInline: '28px', paddingTop: '18px', flexShrink: 0, visibility: BARE ? 'hidden' : undefined }}>
       <div style={{ color, fontFamily: 'system-ui, sans-serif', fontSize: '17px', fontWeight: 600, lineHeight: '22px' }}>{time}</div>
       <div style={{ alignItems: 'center', display: 'flex', gap: '6px' }}>
         <div style={{ backgroundColor: color, borderRadius: '2px', flexShrink: 0, height: '11px', width: '18px' }} />

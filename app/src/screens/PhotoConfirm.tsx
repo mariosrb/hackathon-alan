@@ -1,130 +1,161 @@
-// 11 · Mo confirme le repas (Paper YZ-1)
+// 11 · Mo confirme le repas (Paper YZ-1) : aliments vus sur la photo, quantités à corriger, confirmation.
 import { useState, type CSSProperties } from 'react';
-import type { Food, ScreenProps } from '../store';
+import type { ScreenProps } from '../store';
 import { FONT, Img, PrimaryButton, ScreenRoot, StatusBar, TopBar } from '../ui';
-import { DETECTED_FOODS, IMG } from '../data';
+import { IMG } from '../data';
+import { meals, type MealDraft, type MealItem } from '../api';
+import QtySheet from '../components/QtySheet';
+import { dictate } from '../lib/speech';
+import { ensureUser } from '../session';
 
-const tag: CSSProperties = { backgroundColor: '#FFFFFFEB', borderRadius: '999px', paddingBlock: '5px', paddingInline: '10px', position: 'absolute' };
+const tag: CSSProperties = { backgroundColor: '#FFFFFFEB', borderRadius: '999px', paddingBlock: '5px', paddingInline: '10px', position: 'absolute', transform: 'translate(-50%, -50%)', whiteSpace: 'nowrap' };
 const tagText: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '12px', fontWeight: 700, lineHeight: '16px' };
 
-// Quantité d'origine (pour boucler à 2× puis revenir)
-const baseQty = (f: Food) => (f as Food & { base?: number }).base ?? DETECTED_FOODS.find((d) => d.id === f.id)?.qty ?? f.qty;
+const BOX_W = 360; // cadre photo : 390 - 2 × 15
+const BOX_H = 190;
 
-function nextQty(f: Food) {
-  const base = baseQty(f);
-  const step = base > 50 ? 20 : 5;
-  const n = f.qty + step;
-  return n > base * 2 ? base : n;
+// Les étiquettes sont en % de la photo entière ; la photo est recadrée (cover) dans le cadre.
+function tagPosition(x: number, y: number, photo: { width: number; height: number }) {
+  const scale = Math.max(BOX_W / photo.width, BOX_H / photo.height);
+  const w = photo.width * scale;
+  const h = photo.height * scale;
+  const left = (BOX_W - w) / 2 + (x / 100) * w;
+  const top = (BOX_H - h) / 2 + (y / 100) * h;
+  const inside = left > 20 && left < BOX_W - 20 && top > 12 && top < BOX_H - 12;
+  return inside ? { left, top } : null;
 }
 
 export default function PhotoConfirm({ nav }: ScreenProps) {
-  const { foods, photoUrl } = nav.state;
-  const photo = photoUrl ?? IMG.pasta;
+  const { draft, photoUrl } = nav.state;
   const [listening, setListening] = useState(false);
+  const [editing, setEditing] = useState<MealItem | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  const bump = (id: string) =>
-    nav.set((s) => ({ foods: s.foods.map((f) => (f.id === id ? { ...f, qty: nextQty(f) } : f)) }));
-
-  const addFood = (name: string, qty: number) =>
-    nav.set((s) => ({ foods: [...s.foods, { id: `${name}-${Date.now()}`, name, qty, unit: 'g', base: qty } as Food] }));
-
-  const fallback = () => {
-    nav.set((s) => (s.foods.some((f) => f.id === 'salade') ? {} : { foods: [...s.foods, { id: 'salade', name: 'Salade verte', qty: 60, unit: 'g', base: 60 } as Food] }));
-    nav.toast('Ajouté : salade verte');
-  };
-
-  const speak = () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const w = window as any;
-    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!SR) return fallback();
+  const run = async (label: string, work: () => Promise<MealDraft>) => {
+    setBusy(label);
     try {
-      const rec = new SR();
-      rec.lang = 'fr-FR';
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      let done = false;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      rec.onresult = (e: any) => {
-        done = true;
-        const text: string = (e.results?.[0]?.[0]?.transcript ?? '').trim();
-        if (!text) return fallback();
-        const name = text.charAt(0).toUpperCase() + text.slice(1);
-        addFood(name, 30);
-        nav.toast(`Ajouté : ${text}`);
-      };
-      rec.onerror = () => {
-        if (!done) { done = true; fallback(); }
-      };
-      rec.onend = () => {
-        setListening(false);
-        if (!done) { done = true; fallback(); }
-      };
-      setListening(true);
-      nav.toast('Je t’écoute…');
-      rec.start();
-    } catch {
-      setListening(false);
-      fallback();
+      nav.set({ draft: await work() });
+    } catch (e) {
+      nav.toast((e as Error).message);
+    } finally {
+      setBusy(null);
     }
   };
+
+  if (!draft) {
+    return (
+      <ScreenRoot>
+        <StatusBar />
+        <TopBar title="Mon repas" onBack={() => nav.back()} />
+        <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '16px', padding: '40px 30px', textAlign: 'center' }}>Prends ton assiette en photo pour commencer.</div>
+        <div style={{ padding: '0 22px' }}><PrimaryButton onClick={() => nav.go('photo')}>Prendre une photo</PrimaryButton></div>
+      </ScreenRoot>
+    );
+  }
+
+  const speak = async () => {
+    const text = await dictate('Qu’as-tu oublié ? (ex. « j’ai aussi bu un coca »)', setListening);
+    if (text) run(`« ${text} »`, () => meals.voice(draft.id, text));
+  };
+
+  const confirm = async () => {
+    setBusy('C’est noté…');
+    try {
+      const userId = await ensureUser(nav);
+      const result = await meals.confirm(userId, draft.id);
+      nav.set((s) => ({ lastMeal: result, draft: undefined, photos: photoUrl ? { ...s.photos, [draft.id]: photoUrl } : s.photos }));
+      nav.go('photo-resultat');
+    } catch (e) {
+      nav.toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const hasItems = draft.items.length > 0;
 
   return (
     <ScreenRoot>
       <StatusBar />
       <TopBar title="Mon repas" onBack={() => nav.back()} />
-      <div className="rise" style={{ borderRadius: '24px', display: 'flex', flexShrink: 0, height: '190px', marginLeft: '15px', marginRight: '15px', marginTop: '10px', minHeight: '0px', overflow: 'clip', position: 'relative' }}>
-        <div style={{ backgroundImage: `url(${photo})`, backgroundPosition: '50%', backgroundSize: 'cover', flexShrink: 0, height: '190px', width: '100%' }} />
-        {!photoUrl && (
-          <>
-            <div className="pop" style={{ ...tag, '--i': 2, left: '150px', top: '70px' } as CSSProperties}><div style={tagText}>Penne</div></div>
-            <div className="pop" style={{ ...tag, '--i': 3, left: '40px', top: '130px' } as CSSProperties}><div style={tagText}>Bolognaise</div></div>
-            <div className="pop" style={{ ...tag, '--i': 4, left: '240px', top: '30px' } as CSSProperties}><div style={tagText}>Parmesan</div></div>
-          </>
+      <div className="rise" style={{ borderRadius: '24px', display: 'flex', flexShrink: 0, height: `${BOX_H}px`, marginLeft: '15px', marginRight: '15px', marginTop: '10px', minHeight: '0px', overflow: 'clip', position: 'relative', backgroundColor: '#F1F1FE' }}>
+        {photoUrl ? (
+          <div style={{ backgroundImage: `url(${photoUrl})`, backgroundPosition: '50%', backgroundSize: 'cover', flexShrink: 0, height: `${BOX_H}px`, width: '100%' }} />
+        ) : (
+          <div style={{ alignItems: 'center', display: 'flex', flexDirection: 'column', gap: '8px', justifyContent: 'center', width: '100%' }}>
+            <Img src={IMG.moAvatar} w={56} h={56} />
+            <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '14px' }}>Repas décrit à la voix</div>
+          </div>
         )}
+        {photoUrl && draft.photo && draft.items.map((it, k) => {
+          const pos = it.tag && tagPosition(it.tag.x, it.tag.y, draft.photo!);
+          if (!pos || !it.tag) return null;
+          return (
+            <div key={it.id} className="pop" style={{ ...tag, '--i': k + 2, left: `${pos.left}px`, top: `${pos.top}px` } as CSSProperties}>
+              <div style={tagText}>{it.tag.label}</div>
+            </div>
+          );
+        })}
       </div>
       <div className="rise" style={{ '--i': 1, alignItems: 'center', display: 'flex', gap: '12px', paddingInline: '20px', paddingTop: '20px' } as CSSProperties}>
         <Img src={IMG.moAvatar} w={48} h={48} />
         <div style={{ backgroundColor: '#F1F1FE', borderBottomLeftRadius: '20px', borderBottomRightRadius: '20px', borderTopLeftRadius: '6px', borderTopRightRadius: '20px', flexBasis: '0%', flexGrow: 1, paddingBlock: '12px', paddingInline: '16px' }}>
-          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '16px', fontWeight: 600, lineHeight: '22px', whiteSpace: 'pre-wrap' }}>
-            Voilà ce que je vois.<br />Tu confirmes ?
-          </div>
+          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '16px', fontWeight: 600, lineHeight: '22px', whiteSpace: 'pre-wrap' }}>{draft.mo.message}</div>
         </div>
       </div>
-      <div className="rise" style={{ '--i': 2, backgroundColor: '#FAFAFE', borderColor: '#EEF0F7', borderRadius: '22px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', flexDirection: 'column', marginLeft: '15px', marginRight: '15px', marginTop: '16px', paddingBlock: '4px', paddingInline: '16px' } as CSSProperties}>
-        {foods.map((f, i) => (
-          <div
-            key={f.id}
-            style={{
-              alignItems: 'center', display: 'flex', flexShrink: 0, gap: '12px', height: '54px',
-              ...(i < foods.length - 1 ? { borderBottomColor: '#EEF0F7', borderBottomStyle: 'solid', borderBottomWidth: '1px' } : {}),
-            }}
-          >
-            <div style={{ color: '#2B2B3A', flexBasis: '0%', flexGrow: 1, fontFamily: FONT, fontSize: '16px', fontWeight: 600, lineHeight: '20px' }}>{f.name}</div>
-            <button className="tap" onClick={() => bump(f.id)} style={{ backgroundColor: '#FFFFFF', borderColor: '#E3E4F0', borderRadius: '999px', borderStyle: 'solid', borderWidth: '1px', paddingBlock: '5px', paddingInline: '12px' }}>
-              <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '14px', fontWeight: 600, lineHeight: '18px' }}>~ {f.qty} {f.unit}</div>
-            </button>
-          </div>
-        ))}
-      </div>
-      <div style={{ paddingInline: '20px', paddingTop: '12px' }}>
-        <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>Touche une quantité pour la modifier</div>
-      </div>
+      {hasItems && (
+        <div className="rise" style={{ '--i': 2, backgroundColor: '#FAFAFE', borderColor: '#EEF0F7', borderRadius: '22px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', flexDirection: 'column', marginLeft: '15px', marginRight: '15px', marginTop: '16px', maxHeight: '220px', overflowY: 'auto', paddingBlock: '4px', paddingInline: '16px' } as CSSProperties}>
+          {draft.items.map((f, i) => (
+            <div
+              key={f.id}
+              style={{
+                alignItems: 'center', display: 'flex', flexShrink: 0, gap: '12px', minHeight: '54px',
+                ...(i < draft.items.length - 1 ? { borderBottomColor: '#EEF0F7', borderBottomStyle: 'solid', borderBottomWidth: '1px' } : {}),
+              }}
+            >
+              <div style={{ color: '#2B2B3A', flexBasis: '0%', flexGrow: 1, fontFamily: FONT, fontSize: '16px', fontWeight: 600, lineHeight: '20px' }}>
+                {f.name}
+                {f.confidence === 'faible' && !f.user_set && <span style={{ color: '#C2621F', fontSize: '12px', fontWeight: 700 }}> · à vérifier</span>}
+              </div>
+              <button className="tap" onClick={() => setEditing(f)} style={{ backgroundColor: '#FFFFFF', borderColor: '#E3E4F0', borderRadius: '999px', borderStyle: 'solid', borderWidth: '1px', flexShrink: 0, paddingBlock: '5px', paddingInline: '12px' }}>
+                <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '14px', fontWeight: 600, lineHeight: '18px' }}>{f.grams_display}</div>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {hasItems && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', paddingInline: '20px', paddingTop: '12px' }}>
+          <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>{draft.edit_hint}</div>
+          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', fontWeight: 700, lineHeight: '18px' }}>{draft.totals.carbs_display.replace(' de glucides', '')}</div>
+        </div>
+      )}
       <div style={{ bottom: '34px', display: 'flex', flexDirection: 'column', gap: '10px', left: '22px', position: 'absolute', width: '346px' }}>
-        <PrimaryButton onClick={() => nav.go('photo-resultat')} style={{ width: '346px' }}>Oui, c’est ça</PrimaryButton>
+        <PrimaryButton onClick={confirm} disabled={!hasItems || !!busy} style={{ width: '346px' }}>{busy === 'C’est noté…' ? busy : 'Oui, c’est ça'}</PrimaryButton>
         <button
           className="tap"
           onClick={speak}
-          disabled={listening}
-          style={{ alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#D9D9F7', borderRadius: '18px', borderStyle: 'solid', borderWidth: '1.5px', display: 'flex', flexShrink: 0, gap: '10px', height: '56px', justifyContent: 'center', width: '346px' }}
+          disabled={listening || !!busy}
+          style={{ alignItems: 'center', backgroundColor: hasItems ? '#FFFFFF' : '#EEEEFE', borderColor: '#D9D9F7', borderRadius: '18px', borderStyle: 'solid', borderWidth: '1.5px', display: 'flex', flexShrink: 0, gap: '10px', height: '56px', justifyContent: 'center', width: '346px' }}
         >
-          <svg className={listening ? 'wave' : undefined} width="20" height="20" viewBox="0 0 24 24" style={{ display: 'inline-block', flexShrink: 0 }}>
+          <svg className={listening || busy ? 'wave' : undefined} width="20" height="20" viewBox="0 0 24 24" style={{ display: 'inline-block', flexShrink: 0 }}>
             <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="#5B5BF0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             <path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="#5B5BF0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '17px', fontWeight: 600, lineHeight: '22px' }}>J’ai oublié un truc, je le dis</div>
+          <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '17px', fontWeight: 600, lineHeight: '22px' }}>
+            {busy && busy !== 'C’est noté…' ? 'Mo t’écoute…' : listening ? 'Je t’écoute…' : hasItems ? 'J’ai oublié un truc, je le dis' : 'Je dis ce qu’il y a dedans'}
+          </div>
         </button>
       </div>
+      {editing && (
+        <QtySheet
+          item={editing}
+          busy={!!busy}
+          onClose={() => setEditing(null)}
+          onSave={async (g) => { await run('…', () => meals.setGrams(draft.id, editing.id, g)); setEditing(null); }}
+          onRemove={async () => { await run('…', () => meals.removeItem(draft.id, editing.id)); setEditing(null); }}
+        />
+      )}
     </ScreenRoot>
   );
 }

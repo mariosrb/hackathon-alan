@@ -1,5 +1,5 @@
-// Toutes les données de la maquette sont ici.
-// Pour brancher le vrai modèle / Thryve / le capteur : remplacer ces valeurs par des appels API.
+// Contenus fixes de l'app (textes, parcours, réponses de Mo de démo).
+// Les données vivantes (glycémie, prévision, repas, photo) viennent du backend : voir src/api/.
 
 export const IMG = {
   moAvatar:
@@ -61,43 +61,6 @@ export const QUESTIONS = {
 } as const;
 
 export type QuestionKey = keyof typeof QUESTIONS;
-
-// Glycémie "en direct" (mg/dL) — à remplacer par le flux du capteur
-export const LIVE = { value: 168, trend: 'up' as const, trendLabel: 'Monte doucement' };
-
-export type Meal = {
-  id: string;
-  label: string;
-  time: string;
-  detail: string;
-  carbs: number;
-  photo?: string;
-  emoji?: string;
-  predicted: string;
-  real?: string;
-  status: 'ok' | 'en-cours';
-};
-
-export const MEALS_TODAY: Meal[] = [
-  {
-    id: 'pdj',
-    label: 'Petit-déj',
-    time: '8h',
-    detail: 'Croissant, café au lait',
-    carbs: 45,
-    emoji: '🥐',
-    predicted: 'pic moyen',
-    real: '185, moyen',
-    status: 'ok',
-  },
-];
-
-// Ce que Mo "voit" sur la photo — à remplacer par la réponse du modèle de vision
-export const DETECTED_FOODS = [
-  { id: 'penne', name: 'Penne cuites', qty: 220, unit: 'g' },
-  { id: 'bolo', name: 'Sauce bolognaise', qty: 120, unit: 'g' },
-  { id: 'parm', name: 'Parmesan', qty: 10, unit: 'g' },
-];
 
 export const PARCOURS = [
   {
