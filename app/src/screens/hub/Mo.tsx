@@ -28,7 +28,8 @@ const answerFor = (text: string) => {
 
 // Real Mo: backend /users/{id}/chat (Claude + live glucose). Scripted answers stay as fallback
 // so the demo keeps working if the backend is down.
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+// '/api' goes through the Vite proxy (vite.config.ts); set VITE_API_URL for a deployed backend
+const API_URL = import.meta.env.VITE_API_URL ?? '/api';
 const MO_USER = import.meta.env.VITE_MO_USER ?? 'me';
 const CHAT_TIMEOUT_MS = 30_000;
 
@@ -142,7 +143,9 @@ export default function Mo({ nav }: { nav: Nav }) {
     let reply: string;
     try {
       reply = await askMo(history);
-    } catch {
+    } catch (err) {
+      console.warn('[Mo] chat backend unreachable, scripted answer used:', err);
+      nav.toast('Mo est hors ligne : réponse de secours');
       reply = answerFor(t);
     }
     nav.set((s) => ({ chat: [...(s.chat.length ? s.chat : SEED), { from: 'mo', text: reply }] }));
