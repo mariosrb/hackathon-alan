@@ -30,4 +30,6 @@ Tout ce qui est « faux » est dans **`src/data.ts`** :
 | Parcours d'apprentissage | `PARCOURS` | contenu médical Alan |
 | Réponses de Mo | `MO_ANSWERS` / `MO_DEFAULT` | appel au LLM |
 
+Pour en faire une app iOS : voir **[`PORTAGE-IOS.md`](PORTAGE-IOS.md)**.
+
 L'état de l'app (réponses de l'onboarding, repas, chat…) est dans `src/store.ts`, la navigation dans `src/App.tsx`, un fichier par écran dans `src/screens/`.

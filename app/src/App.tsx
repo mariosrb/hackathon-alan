@@ -1,4 +1,22 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+// Taille de l'écran de l'iPhone (celle des maquettes) + l'épaisseur du cadre.
+const PHONE_W = 390;
+const PHONE_H = 844;
+const BEZEL = 12;
+
+// L'app s'affiche toujours dans un iPhone ; on le réduit si la fenêtre est trop petite.
+function usePhoneScale() {
+  const compute = () =>
+    Math.min(1, (window.innerHeight - 32) / (PHONE_H + BEZEL * 2), (window.innerWidth - 32) / (PHONE_W + BEZEL * 2));
+  const [scale, setScale] = useState(compute);
+  useEffect(() => {
+    const onResize = () => setScale(compute());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return scale;
+}
 import { initialState, type AppState, type Nav, type Screen } from './store';
 import Today from './screens/Today';
 import Depuis from './screens/Depuis';
@@ -16,6 +34,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('today');
   const [state, setState] = useState<AppState>(initialState);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const scale = usePhoneScale();
   const history = useRef<Screen[]>([]);
   const toastTimer = useRef<number | undefined>(undefined);
 
@@ -61,12 +80,14 @@ export default function App() {
 
   return (
     <div className="stage">
-      <div className="phone">
-        <div className="notch" />
-        <div className="screen" key={screen + (screen === 'hub' ? state.hubTab : '')}>
-          {view}
+      <div className="phone-slot" style={{ width: (PHONE_W + BEZEL * 2) * scale, height: (PHONE_H + BEZEL * 2) * scale }}>
+        <div className="phone" style={{ transform: `scale(${scale})`, left: BEZEL * scale, top: BEZEL * scale }}>
+          <div className="notch" />
+          <div className="screen" key={screen + (screen === 'hub' ? state.hubTab : '')}>
+            {view}
+          </div>
+          {toastMsg && <div className="toast">{toastMsg}</div>}
         </div>
-        {toastMsg && <div className="toast">{toastMsg}</div>}
       </div>
       <div className="hint">
         <b>Alan · Mon diabète</b>
