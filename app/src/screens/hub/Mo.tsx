@@ -32,17 +32,20 @@ const answerFor = (text: string) => {
 const API_URL = import.meta.env.VITE_API_URL ?? '/api';
 const MO_USER = import.meta.env.VITE_MO_USER ?? 'me';
 const CHAT_TIMEOUT_MS = 30_000;
+const BUBBLE_DELAY_MS = 700; // pause between Mo's bubbles, like someone typing
 
-async function askMo(history: ChatMsg[]): Promise<string> {
+const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+async function askMo(history: ChatMsg[]): Promise<string[]> {
   const res = await fetch(`${API_URL}/users/${MO_USER}/chat`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ messages: history }),
+    body: JSON.stringify({ messages: history, first_name: USER.firstName }),
     signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`chat ${res.status}`);
-  const data: { reply: string } = await res.json();
-  return data.reply;
+  const data: { reply: string; bubbles?: string[] } = await res.json();
+  return data.bubbles?.length ? data.bubbles : [data.reply];
 }
 
 const moBubble: CSSProperties = {
@@ -140,15 +143,18 @@ export default function Mo({ nav }: { nav: Nav }) {
     setTyping(true);
     // The scripted SEED exchange is not sent: Mo would treat its made-up numbers as real
     const history = next.filter((m) => !SEED_TEXTS.has(m.text));
-    let reply: string;
+    let bubbles: string[];
     try {
-      reply = await askMo(history);
+      bubbles = await askMo(history);
     } catch (err) {
       console.warn('[Mo] chat backend unreachable, scripted answer used:', err);
       nav.toast('Mo est hors ligne : réponse de secours');
-      reply = answerFor(t);
+      bubbles = [answerFor(t)];
     }
-    nav.set((s) => ({ chat: [...(s.chat.length ? s.chat : SEED), { from: 'mo', text: reply }] }));
+    for (const [k, text] of bubbles.entries()) {
+      if (k > 0) await wait(BUBBLE_DELAY_MS);
+      nav.set((s) => ({ chat: [...(s.chat.length ? s.chat : SEED), { from: 'mo', text }] }));
+    }
     setTyping(false);
   };
 

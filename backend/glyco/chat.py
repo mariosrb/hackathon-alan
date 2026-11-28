@@ -126,7 +126,7 @@ class MoChat:
 
     # --- conversation --------------------------------------------------------------------------
 
-    def _to_api_messages(self, user_id: str, history: list[dict]) -> list[dict]:
+    def _to_api_messages(self, user_id: str, history: list[dict], first_name: str | None = None) -> list[dict]:
         msgs: list[dict] = []
         for m in history[-MAX_HISTORY_MESSAGES:]:
             role = "user" if m["from"] == "me" else "assistant"
@@ -142,13 +142,25 @@ class MoChat:
         if msgs[0]["role"] == "assistant":
             msgs.insert(0, {"role": "user", "content": [{"type": "text", "text": APP_OPENED}]})
 
-        status = json.dumps(clean(self.service.status(user_id)), ensure_ascii=False)
-        msgs[-1]["content"].insert(0, {"type": "text", "text": f"<etat_actuel>\n{status}\n</etat_actuel>"})
+        status = clean(self.service.status(user_id))
+        if first_name:
+            status["prenom"] = first_name
+        state = json.dumps(status, ensure_ascii=False)
+        msgs[-1]["content"].insert(0, {"type": "text", "text": f"<etat_actuel>\n{state}\n</etat_actuel>"})
         return msgs
 
-    def reply(self, user_id: str, history: list[dict]) -> dict:
+    @staticmethod
+    def _bubbles(text: str) -> list[str]:
+        """Mo writes several short chat bubbles separated by blank lines (like the real Mo)."""
+        return [b.strip() for b in text.split("\n\n") if b.strip()] or [text]
+
+    def _answer(self, text: str, used: list[str]) -> dict:
+        bubbles = self._bubbles(text)
+        return {"reply": "\n\n".join(bubbles), "bubbles": bubbles, "tools_used": used}
+
+    def reply(self, user_id: str, history: list[dict], first_name: str | None = None) -> dict:
         self.service.user(user_id)  # 404 before calling Claude
-        messages = self._to_api_messages(user_id, history)
+        messages = self._to_api_messages(user_id, history, first_name)
         handlers = self._tool_handlers(user_id)
         used: list[str] = []
 
@@ -165,12 +177,12 @@ class MoChat:
             if resp.stop_reason != "tool_use":
                 text = "".join(b.text for b in resp.content if b.type == "text").strip()
                 if resp.stop_reason == "refusal" or not text:
-                    text = "Je préfère ne pas répondre à ça. Tu veux que je te mette en lien avec un médecin ?"
-                return {"reply": text, "tools_used": used}
+                    text = "Je préfère ne pas répondre à ça.\n\nTu veux que je te mette en lien avec un médecin ?"
+                return self._answer(text, used)
 
             messages.append({"role": "assistant", "content": resp.content})
             calls = [b for b in resp.content if b.type == "tool_use"]
             used += [b.name for b in calls]
             messages.append({"role": "user", "content": [self._run_tool(handlers, b) for b in calls]})
 
-        return {"reply": "Je me suis un peu perdu dans tes données. Tu peux reformuler ta question ?", "tools_used": used}
+        return self._answer("Je me suis un peu perdu dans tes données.\n\nTu peux reformuler ta question ?", used)

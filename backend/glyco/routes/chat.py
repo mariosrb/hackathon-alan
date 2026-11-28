@@ -20,6 +20,7 @@ class ChatMessage(BaseModel):
 
 class ChatIn(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, description="Whole conversation, oldest first; last one from « me »")
+    first_name: str | None = Field(default=None, max_length=40, description="Prénom affiché dans l'app, pour que Mo salue")
 
 
 def get_chat(request: Request, service: GlycoService = Depends(get_service)) -> MoChat:
@@ -34,7 +35,7 @@ def get_chat(request: Request, service: GlycoService = Depends(get_service)) -> 
 def chat(user_id: str, body: ChatIn, mo: MoChat = Depends(get_chat)):
     history = [{"from": m.from_, "text": m.text} for m in body.messages]
     try:
-        return mo.reply(user_id, history)
+        return mo.reply(user_id, history, body.first_name)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
     except ChatUnavailable as e:

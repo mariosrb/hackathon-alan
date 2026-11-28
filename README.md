@@ -174,7 +174,7 @@ L'onglet Mo de l'app (`app/src/screens/hub/Mo.tsx`) envoie la conversation à `P
 ```bash
 curl -X POST localhost:8000/users/me/chat -H 'content-type: application/json' \
   -d '{"messages":[{"from":"me","text":"ça va comment ?"}]}'
-# {"reply": "Tu es à 94 mg/dL et stable, tout va bien. 👌 …", "tools_used": []}
+# {"reply": "…", "bubbles": ["Bonjour Léa 😌", "Tu es à 95 mg/dL, en légère hausse, et tout va bien.", "…", "Comment tu te sens ?"], "tools_used": []}
 ```
 
 ## Brancher le chatbot : la méthode conseillée
