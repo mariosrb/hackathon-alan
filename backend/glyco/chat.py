@@ -20,11 +20,13 @@ import anthropic
 import pandas as pd
 
 from .http import clean
+from .i18n import lang, tr
 from .service import GlycoService
 
 log = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "mo_chat.md"
+PROMPT_EN_PATH = Path(__file__).parent / "prompts" / "mo_chat_en.md"  # Accept-Language: en
 GATEWAY_MODEL = "claude-sonnet"
 DIRECT_API_MODEL = "claude-sonnet-5-5"
 MAX_TOKENS = 2000
@@ -32,6 +34,7 @@ MAX_TOOL_ROUNDS = 6
 MAX_HISTORY_MESSAGES = 30
 # Opening line the app shows before the person types: the API needs a user turn first
 APP_OPENED = "(La personne ouvre l'onglet Mo.)"
+APP_OPENED_EN = "(The person opens the Mo tab.)"
 
 Role = Literal["me", "mo"]
 
@@ -76,6 +79,43 @@ TOOLS: list[dict] = [
     },
 ]
 
+# Same tools, described in English for the English prompt (names and schemas unchanged).
+TOOLS_EN: list[dict] = [
+    {
+        "name": "get_glucose",
+        "description": "Glucose readings (mg/dL, local time) over the last `hours` hours. To talk about the past curve.",
+        "input_schema": {"type": "object", "properties": {"hours": {"type": "number", "description": "Window in hours, default 12"}}},
+    },
+    {
+        "name": "get_meals",
+        "description": "Meals over the last `hours` hours with carbs, glucose at the meal, predicted peak and real peak.",
+        "input_schema": {"type": "object", "properties": {"hours": {"type": "number", "description": "Window in hours, default 24"}}},
+    },
+    {
+        "name": "get_notifications",
+        "description": "Notifications Mo has already sent over the last `hours` hours.",
+        "input_schema": {"type": "object", "properties": {"hours": {"type": "number", "description": "Window in hours, default 24"}}},
+    },
+    {
+        "name": "get_report",
+        "description": "Summary over `days` days (time in range, low/high episodes, habits). For the doctor summary or \"how did this week go\".",
+        "input_schema": {"type": "object", "properties": {"days": {"type": "integer", "description": "Number of days, default 14"}}},
+    },
+    {
+        "name": "log_meal",
+        "description": "Logs a meal. Only after an explicit \"yes\" from the person to your suggestion. Returns the updated forecast.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "carbs_g": {"type": "number", "description": "Estimated carbs in grams"},
+                "description": {"type": "string", "description": "Short description in English, e.g. \"plate of spaghetti bolognese\""},
+                "insulin_u": {"type": "number", "description": "Insulin taken, only if the person said so"},
+            },
+            "required": ["carbs_g", "description"],
+        },
+    },
+]
+
 
 def _model(client_uses_gateway: bool) -> str:
     return os.environ.get("MO_MODEL") or (GATEWAY_MODEL if client_uses_gateway else DIRECT_API_MODEL)
@@ -87,6 +127,7 @@ class MoChat:
         self.client = client or anthropic.Anthropic()
         self.model = _model(bool(os.environ.get("ANTHROPIC_BASE_URL")))
         self.system = [{"type": "text", "text": PROMPT_PATH.read_text(), "cache_control": {"type": "ephemeral"}}]
+        self.system_en = [{"type": "text", "text": PROMPT_EN_PATH.read_text(), "cache_control": {"type": "ephemeral"}}]
 
     # --- tools ---------------------------------------------------------------------------------
 
@@ -116,13 +157,15 @@ class MoChat:
     def _run_tool(self, handlers: dict, block) -> dict:
         handler = handlers.get(block.name)
         if handler is None:
-            return {"type": "tool_result", "tool_use_id": block.id, "content": f"Outil inconnu : {block.name}", "is_error": True}
+            return {"type": "tool_result", "tool_use_id": block.id, "is_error": True,
+                    "content": tr(f"Outil inconnu : {block.name}", f"Unknown tool: {block.name}")}
         try:
             out = clean(handler(block.input or {}))
             return {"type": "tool_result", "tool_use_id": block.id, "content": json.dumps(out, ensure_ascii=False)}
         except Exception as e:  # the model gets the error and can tell the person; the chat keeps going
             log.exception("chat tool %s failed", block.name)
-            return {"type": "tool_result", "tool_use_id": block.id, "content": f"Erreur : {e}", "is_error": True}
+            return {"type": "tool_result", "tool_use_id": block.id, "content": tr(f"Erreur : {e}", f"Error: {e}"),
+                    "is_error": True}
 
     # --- conversation --------------------------------------------------------------------------
 
@@ -138,15 +181,16 @@ class MoChat:
             else:
                 msgs.append({"role": role, "content": [{"type": "text", "text": text}]})
         if not msgs or msgs[-1]["role"] != "user":
-            raise ValueError("Le dernier message doit venir de la personne.")
+            raise ValueError(tr("Le dernier message doit venir de la personne.", "The last message must come from the person."))
         if msgs[0]["role"] == "assistant":
-            msgs.insert(0, {"role": "user", "content": [{"type": "text", "text": APP_OPENED}]})
+            msgs.insert(0, {"role": "user", "content": [{"type": "text", "text": tr(APP_OPENED, APP_OPENED_EN)}]})
 
         status = clean(self.service.status(user_id))
         if first_name:
-            status["prenom"] = first_name
+            status[tr("prenom", "first_name")] = first_name
         state = json.dumps(status, ensure_ascii=False)
-        msgs[-1]["content"].insert(0, {"type": "text", "text": f"<etat_actuel>\n{state}\n</etat_actuel>"})
+        tag = tr("etat_actuel", "current_state")  # the block the prompt refers to
+        msgs[-1]["content"].insert(0, {"type": "text", "text": f"<{tag}>\n{state}\n</{tag}>"})
         return msgs
 
     @staticmethod
@@ -163,26 +207,31 @@ class MoChat:
         messages = self._to_api_messages(user_id, history, first_name)
         handlers = self._tool_handlers(user_id)
         used: list[str] = []
+        system, tools = (self.system_en, TOOLS_EN) if lang() == "en" else (self.system, TOOLS)
 
         for _ in range(MAX_TOOL_ROUNDS):
             try:
-                resp = self.client.messages.create(model=self.model, max_tokens=MAX_TOKENS, system=self.system,
-                                                   tools=TOOLS, messages=messages)
+                resp = self.client.messages.create(model=self.model, max_tokens=MAX_TOKENS, system=system,
+                                                   tools=tools, messages=messages)
             except anthropic.APIConnectionError as e:
-                raise ChatUnavailable("Je n'arrive pas à joindre mon cerveau (Claude) pour l'instant.") from e
+                raise ChatUnavailable(tr("Je n'arrive pas à joindre mon cerveau (Claude) pour l'instant.",
+                                         "I can't reach my brain (Claude) right now.")) from e
             except anthropic.APIStatusError as e:
                 log.error("Claude API error %s: %s", e.status_code, e.message)
-                raise ChatUnavailable(f"Claude a répondu une erreur ({e.status_code}).") from e
+                raise ChatUnavailable(tr(f"Claude a répondu une erreur ({e.status_code}).",
+                                         f"Claude answered with an error ({e.status_code}).")) from e
             except TypeError as e:  # no ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN: the SDK fails before sending
                 if "authentication" not in str(e):
                     raise
                 log.error("Mo chat: no Claude credentials (ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN in .env)")
-                raise ChatUnavailable("Je n'ai pas encore accès à Claude sur ce serveur (clé manquante dans .env).") from e
+                raise ChatUnavailable(tr("Je n'ai pas encore accès à Claude sur ce serveur (clé manquante dans .env).",
+                                         "I don't have access to Claude on this server yet (key missing in .env).")) from e
 
             if resp.stop_reason != "tool_use":
                 text = "".join(b.text for b in resp.content if b.type == "text").strip()
                 if resp.stop_reason == "refusal" or not text:
-                    text = "Je préfère ne pas répondre à ça.\n\nTu veux que je te mette en lien avec un médecin ?"
+                    text = tr("Je préfère ne pas répondre à ça.\n\nTu veux que je te mette en lien avec un médecin ?",
+                              "I'd rather not answer that.\n\nWould you like me to put you in touch with a doctor?")
                 return self._answer(text, used)
 
             messages.append({"role": "assistant", "content": resp.content})
@@ -190,4 +239,5 @@ class MoChat:
             used += [b.name for b in calls]
             messages.append({"role": "user", "content": [self._run_tool(handlers, b) for b in calls]})
 
-        return self._answer("Je me suis un peu perdu dans tes données.\n\nTu peux reformuler ta question ?", used)
+        return self._answer(tr("Je me suis un peu perdu dans tes données.\n\nTu peux reformuler ta question ?",
+                               "I got a little lost in your data.\n\nCould you rephrase your question?"), used)

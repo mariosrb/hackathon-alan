@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from .i18n import lang
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY, name TEXT, diabetes_type TEXT, source TEXT,
@@ -157,13 +159,19 @@ class Storage:
                    (user_id, iso(ts), kind, severity, title, message, json.dumps(payload, default=float)))
 
     def get_events(self, user_id: str, since=None) -> list[dict]:
+        """Newest first, title and message in the request's language (payload["en"] holds the English
+        texts; older rows without it stay in French)."""
         sql, params = "SELECT * FROM events WHERE user_id = ?", [user_id]
         if since is not None:
             sql, params = sql + " AND ts >= ?", params + [iso(since)]
         out = []
+        english = lang() == "en"
         for r in self._query(sql + " ORDER BY ts DESC", params):
             d = dict(r)
             d["payload"] = json.loads(d["payload"]) if d["payload"] else {}
+            en = d["payload"].pop("en", None)
+            if english and isinstance(en, dict):
+                d["title"], d["message"] = en.get("title") or d["title"], en.get("message") or d["message"]
             out.append(d)
         return out
 

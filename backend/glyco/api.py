@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 
 from . import background
 from .config import Settings
+from .i18n import LanguageMiddleware, tr
 from .model import Forecaster
 from .routes import ROUTERS
 from .service import GlycoService, UserNotFound
@@ -37,11 +38,13 @@ def create_app(settings: Settings | None = None, service: GlycoService | None = 
     app = FastAPI(title="Glyco API", version="0.2.0", lifespan=lifespan,
                   description="Prévision de glycémie, alertes précoces, messages de Mo, photo de repas et rapport médecin.")
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"])
+    app.add_middleware(LanguageMiddleware)  # Accept-Language: en -> English texts, otherwise French
     app.state.service = service
 
     @app.exception_handler(UserNotFound)
     async def unknown_user(request: Request, exc: UserNotFound):
-        return JSONResponse(status_code=404, content={"detail": f"Utilisateur inconnu : {exc.args[0]}"})
+        return JSONResponse(status_code=404, content={"detail": tr(f"Utilisateur inconnu : {exc.args[0]}",
+                                                                      f"Unknown user: {exc.args[0]}")})
 
     for router in ROUTERS:
         app.include_router(router)

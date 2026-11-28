@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isBare } from './lib/platform';
+import { t, useLang } from './lib/i18n';
 import { haptic, startNative } from './lib/native';
 import { useSwipeBack } from './hooks/useSwipeBack';
 
@@ -49,7 +50,6 @@ import MoHello from './screens/MoHello';
 import Question from './screens/Question';
 import CapteurChoix from './screens/CapteurChoix';
 import CapteurConnexion from './screens/CapteurConnexion';
-import CapteurOk from './screens/CapteurOk';
 import Photo from './screens/Photo';
 import PhotoConfirm from './screens/PhotoConfirm';
 import PhotoResultat from './screens/PhotoResultat';
@@ -59,9 +59,11 @@ import Scan from './screens/Scan';
 import Produit from './screens/Produit';
 import Courbe from './screens/Courbe';
 import BackendPanel from './components/BackendPanel';
+import { LangSwitch } from './ui';
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('today');
+  const lang = useLang(); // changer de langue redessine l'écran (et recharge les textes du backend)
   const [state, setState] = useState<AppState>(initialState);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [bare] = useState(isBare);
@@ -126,7 +128,6 @@ export default function App() {
       case 'q-capteur': return <Question nav={nav} q="capteur" step={4} next="capteur-choix" />;
       case 'capteur-choix': return <CapteurChoix nav={nav} />;
       case 'capteur-connexion': return <CapteurConnexion nav={nav} />;
-      case 'capteur-ok': return <CapteurOk nav={nav} />;
       case 'photo': return <Photo nav={nav} />;
       case 'photo-confirm': return <PhotoConfirm nav={nav} />;
       case 'photo-resultat': return <PhotoResultat nav={nav} />;
@@ -147,20 +148,21 @@ export default function App() {
         >
           {!bare && <div className="notch" />}
           <div className="swipe-under" />
-          <div ref={screenRef} className={motion === 'back' ? 'screen back-in' : 'screen'} key={screen}>
+          <div ref={screenRef} className={motion === 'back' ? 'screen back-in' : 'screen'} key={`${screen}-${lang}`}>
             {view}
           </div>
           {toastMsg && <div className="toast">{toastMsg}</div>}
         </div>
       </div>
       {!bare && SHOW_PANEL && <div className="hint">
-        <b>Alan · Mon diabète</b>
+        <b>{t('Alan · Mon diabète', 'Alan · My diabetes')}</b>
         <br />
-        Prototype cliquable du hackathon. Tape sur <b>« Mon diabète »</b> pour lancer l’onboarding.
+        {t('Prototype cliquable du hackathon. Tape sur ', 'Clickable hackathon prototype. Tap ')}<b>{t('« Mon diabète »', '“My diabetes”')}</b>{t(' pour lancer l’onboarding.', ' to start the onboarding.')}
         <br />
         <br />
+        <LangSwitch style={{ backgroundColor: '#ECEBF6', marginBottom: '10px', width: 'fit-content' }} />
         <button className="tap" style={{ color: '#5B5BF0', fontWeight: 700 }} onClick={() => { history.current = []; setState(initialState); setScreen('today'); }}>
-          ↺ Recommencer la démo
+          {t('↺ Recommencer la démo', '↺ Restart the demo')}
         </button>
         <BackendPanel nav={nav} />
       </div>}

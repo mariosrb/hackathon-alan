@@ -17,6 +17,7 @@ import pandas as pd
 from pydantic import BaseModel, Field
 
 from . import llm
+from .i18n import lang, tr
 from .service import GlycoService
 
 log = logging.getLogger("glyco")
@@ -39,6 +40,15 @@ class Story(BaseModel):
     cards: list[StoryCard] = Field(description="Exactly 2 cards")
 
 
+class StoryCardEn(StoryCard):
+    title: str = Field(description="Very short title, max 30 characters, in English")
+    text: str = Field(description="1 or 2 short sentences, max 140 characters, in English, speaking to the person as \"you\"")
+
+
+class StoryEn(BaseModel):
+    cards: list[StoryCardEn] = Field(description="Exactly 2 cards")
+
+
 SYSTEM = """You are Mo, the gentle companion of the Alan health app, for a person who has just learned they have type 1 diabetes. You write 2 tiny cards for their home screen, in French, from their own data of today.
 
 At Alan, what matters most is to be gentle. The goal is to help them understand their diabetes: link what they did to what their glucose does, and say it is normal when it is.
@@ -56,9 +66,28 @@ Rules:
 - `topic`: only when a guide topic clearly helps (ids: hypo, hyper-cetones, fleches, temps-cible, glucides, sport, soirees-alcool, malade, voyage, conduire, moral, droits).
 """
 
+SYSTEM_EN = """You are Mo, the gentle companion of the Alan health app, for a person who has just learned they have type 1 diabetes. You write 2 tiny cards for their home screen, in English, from their own data of today.
+
+At Alan, what matters most is to be gentle. The goal is to help them understand their diabetes: link what they did to what their glucose does, and say it is normal when it is.
+
+Exactly 2 cards, VERY short (1 or 2 sentences, 140 characters max each, title 30 characters max):
+1. Cause → effect of the most meaningful moment: "You had a pizza at 15:54: your glucose will rise towards 140 around 17:00, that's normal." or "Your dip at 15:20: your body was short on sugar, and you came back up nicely."
+2. What comes next and one tiny helpful thing, or a warm word if all is calm.
+
+Rules:
+- Talk to them directly ("you"), simple everyday words (no jargon), warm. Gender-neutral wording.
+- Never guilt, never "you should have", "bad", "forbidden". Highs and lows are information, not failures.
+- At most one number per card. No statistics.
+- Never an insulin dose, never a treatment change, never a diagnosis. If something is worrying, gently suggest talking to their doctor.
+- Only facts present in the data. If there is little data, say it simply.
+- `topic`: only when a guide topic clearly helps (ids: hypo, hyper-cetones, fleches, temps-cible, glucides, sport, soirees-alcool, malade, voyage, conduire, moral, droits).
+"""
+
 
 def _hm(ts) -> str:
     t = pd.Timestamp(ts)
+    if lang() == "en":
+        return f"{t.hour}:{t.minute:02d}"
     return f"{t.hour}h{t.minute:02d}" if t.minute else f"{t.hour}h"
 
 
@@ -66,8 +95,8 @@ class StoryDesk:
     def __init__(self, service: GlycoService, refresh_s: int = 90 * 60):
         self.service = service
         self.refresh_s = refresh_s
-        self._cache: dict[str, dict] = {}
-        self._running: set[str] = set()
+        self._cache: dict[tuple[str, str], dict] = {}  # (user, language) -> story
+        self._running: set[tuple[str, str]] = set()
         self._lock = threading.Lock()
 
     # ---------- data ----------
@@ -101,7 +130,8 @@ class StoryDesk:
         in_120 = next((p for p in curve if p.get("minutes") == 120), None)
         return {
             "now": _hm(now),
-            "part_of_day": "matin" if now.hour < 12 else "après-midi" if now.hour < 18 else "soir" if now.hour < 23 else "nuit",
+            "part_of_day": tr("matin", "morning") if now.hour < 12 else tr("après-midi", "afternoon") if now.hour < 18
+            else tr("soir", "evening") if now.hour < 23 else tr("nuit", "night"),
             "glucose_now": cur.get("glucose_mgdl"),
             "trend": (fc.get("trend") or {}).get("label"),
             "forecast_60min": in_60 and {"median": in_60.get("median"), "low": in_60.get("low"), "high": in_60.get("high")},
@@ -124,65 +154,88 @@ class StoryDesk:
 
     # ---------- the story ----------
     def get(self, user_id: str) -> dict:
-        """Cached story, or rule-based cards while Claude writes a fresh one in the background."""
+        """Cached story, or rule-based cards while Claude writes a fresh one in the background.
+        One story per language: the request's language (Accept-Language) is read here, the thread gets it."""
         self.service.user(user_id)
+        language = lang()
+        key = (user_id, language)
         facts = self.facts(user_id)
         fp = self._fingerprint(facts)
         with self._lock:
-            cached = self._cache.get(user_id)
+            cached = self._cache.get(key)
             fresh = cached and cached["fp"] == fp and time.time() - cached["at"] < self.refresh_s
             if fresh:
                 return {**cached["story"], "pending": False}
-            if user_id not in self._running:
-                self._running.add(user_id)
-                threading.Thread(target=self._generate, args=(user_id, facts, fp), daemon=True).start()
-        previous = cached["story"] if cached else {"cards": fallback_cards(facts), "source": "regles"}
+            if key not in self._running:
+                self._running.add(key)
+                threading.Thread(target=self._generate, args=(user_id, facts, fp, language), daemon=True).start()
+        previous = cached["story"] if cached else {"cards": fallback_cards(facts, language), "source": "regles"}
         return {**previous, "pending": True}
 
-    def _generate(self, user_id: str, facts: dict, fp: str) -> None:
+    def _generate(self, user_id: str, facts: dict, fp: str, language: str = "fr") -> None:
+        key = (user_id, language)
         try:
-            story = llm.ask(SYSTEM, "Données de la journée (JSON) :\n" + json.dumps(facts, ensure_ascii=False), Story)
+            data = json.dumps(facts, ensure_ascii=False)
+            if language == "en":
+                story = llm.ask(SYSTEM_EN, "Today's data (JSON):\n" + data, StoryEn)
+            else:
+                story = llm.ask(SYSTEM, "Données de la journée (JSON) :\n" + data, Story)
             result = {"cards": [c.model_dump() for c in story.cards[:2]], "source": "claude"}
         except Exception as e:  # noqa: BLE001 - any failure: gentle rule-based cards instead
             log.warning("story: Claude unavailable (%s), rule-based cards", e)
-            result = {"cards": fallback_cards(facts), "source": "regles"}
+            result = {"cards": fallback_cards(facts, language), "source": "regles"}
         with self._lock:
-            self._cache[user_id] = {"fp": fp, "at": time.time(), "story": result}
-            self._running.discard(user_id)
+            self._cache[key] = {"fp": fp, "at": time.time(), "story": result}
+            self._running.discard(key)
 
 
-def fallback_cards(f: dict) -> list[dict]:
-    """Same tone as Claude, from simple rules: what happened, then what comes next."""
+def fallback_cards(f: dict, language: str | None = None) -> list[dict]:
+    """Same tone as Claude, from simple rules: what happened, then what comes next.
+    `language`: 'fr' or 'en' (defaults to the current request's language)."""
+    english = (language or lang()) == "en"
+
+    def t(fr: str, en: str) -> str:
+        return en if english else fr
+
     cards: list[dict] = []
     day, meals = f["day"], f["meals_today"]
     g = f.get("glucose_now")
     if not day.get("readings"):
-        return [{"emoji": "🌱", "title": "La journée commence", "topic": None,
-                 "text": "Je n'ai pas encore assez de mesures pour te raconter ta journée. Je te fais un point dès que ta courbe se remplit."}]
+        return [{"emoji": "🌱", "title": t("La journée commence", "Your day is starting"), "topic": None,
+                 "text": t("Je n'ai pas encore assez de mesures pour te raconter ta journée. Je te fais un point dès que ta courbe se remplit.",
+                           "I don't have enough readings yet to tell you about your day. I'll give you an update as soon as your curve fills in.")}]
     done = [m for m in meals if m["peak"] and not m["still_digesting"]]
     if done:
         m = max(done, key=lambda m: (m["peak"] or 0) - (m["glucose_before"] or m["peak"]))
         rise = m["glucose_before"] and m["peak"] - m["glucose_before"]
-        what = (m["what"] or m["slot"] or "repas").lower()
-        text = f"Ton {what} de {m['at']} t'a fait monter vers {m['peak']}, puis ça redescend : c'est normal."
+        what = (m["what"] or m["slot"] or t("repas", "meal")).lower()
+        text = t(f"Ton {what} de {m['at']} t'a fait monter vers {m['peak']}, puis ça redescend : c'est normal.",
+                 f"Your {what} at {m['at']} took you up towards {m['peak']}, then it comes back down: that's normal.")
         if rise and rise < 40:
-            text = f"Après ton {what} de {m['at']}, ta courbe est restée douce. Ce repas te réussit bien."
-        cards.append({"emoji": "🍽️", "title": "Ton repas", "text": text, "topic": "glucides"})
+            text = t(f"Après ton {what} de {m['at']}, ta courbe est restée douce. Ce repas te réussit bien.",
+                     f"After your {what} at {m['at']}, your curve stayed gentle. This meal suits you well.")
+        cards.append({"emoji": "🍽️", "title": t("Ton repas", "Your meal"), "text": text, "topic": "glucides"})
     if day.get("low_moments"):
         at = day["low_moments"][-1]
-        cards.append({"emoji": "🍬", "title": "Ton petit creux", "topic": "hypo",
-                      "text": f"Vers {at}, ton corps manquait de sucre. Tu es bien remonté·e."})
+        cards.append({"emoji": "🍬", "title": t("Ton petit creux", "Your little dip"), "topic": "hypo",
+                      "text": t(f"Vers {at}, ton corps manquait de sucre. Tu es bien remonté·e.",
+                                f"Around {at}, your body was short on sugar. You came back up nicely.")})
     elif day.get("in_range_pct", 0) >= 70:
-        cards.append({"emoji": "🌿", "title": "Journée tranquille", "topic": "temps-cible",
-                      "text": "Tu es resté·e presque tout le temps dans ta zone. Ce que tu fais marche."})
+        cards.append({"emoji": "🌿", "title": t("Journée tranquille", "A calm day"), "topic": "temps-cible",
+                      "text": t("Tu es resté·e presque tout le temps dans ta zone. Ce que tu fais marche.",
+                                "You stayed in your range almost all the time. What you're doing works.")})
     if g is not None and f.get("forecast_60min"):
         target = f["forecast_60min"]["median"]
         if g > HIGH:
-            text = f"Un peu haut, je te vois vers {target} dans 1 h. Quelques pas peuvent aider."
+            text = t(f"Un peu haut, je te vois vers {target} dans 1 h. Quelques pas peuvent aider.",
+                     f"A little high: I expect you around {target} in 1 h. A short walk can help.")
         elif target is not None and target < 80:
-            text = f"Je te vois vers {target} dans 1 h. Garde un sucre sur toi, je te préviens."
+            text = t(f"Je te vois vers {target} dans 1 h. Garde un sucre sur toi, je te préviens.",
+                     f"I expect you around {target} in 1 h. Keep some sugar on you, I'll let you know.")
         else:
-            text = f"Dans 1 h, je te vois vers {target}. Rien à faire, profite."
-        cards.append({"emoji": "🔭", "title": "La suite", "text": text, "topic": None})
-    return cards[:2] or [{"emoji": "🌿", "title": "Je veille sur ta courbe", "topic": None,
-                          "text": "Rien de particulier pour l'instant. Je te raconte ta journée au fil des heures."}]
+            text = t(f"Dans 1 h, je te vois vers {target}. Rien à faire, profite.",
+                     f"In 1 h, I expect you around {target}. Nothing to do, enjoy.")
+        cards.append({"emoji": "🔭", "title": t("La suite", "What's next"), "text": text, "topic": None})
+    return cards[:2] or [{"emoji": "🌿", "title": t("Je veille sur ta courbe", "I'm watching your curve"), "topic": None,
+                          "text": t("Rien de particulier pour l'instant. Je te raconte ta journée au fil des heures.",
+                                    "Nothing special for now. I'll tell you about your day as the hours go by.")}]

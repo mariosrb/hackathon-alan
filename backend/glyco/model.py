@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from . import features as F
+from .i18n import tr
 
 STALE_AFTER_MIN = 20  # no forecast if the last reading is older than this
 
@@ -16,17 +17,17 @@ STALE_AFTER_MIN = 20  # no forecast if the last reading is older than this
 def trend_of(rate: float | None) -> dict:
     """Same arrows as the Libre app: thresholds at 1 and 2 mg/dL per minute."""
     if rate is None or np.isnan(rate):
-        return {"rate_mgdl_per_min": None, "arrow": "?", "label": "inconnue"}
+        return {"rate_mgdl_per_min": None, "arrow": "?", "label": tr("inconnue", "unknown")}
     if rate <= -2:
-        arrow, label = "↓", "en baisse rapide"
+        arrow, label = "↓", tr("en baisse rapide", "falling fast")
     elif rate <= -1:
-        arrow, label = "↘", "en baisse"
+        arrow, label = "↘", tr("en baisse", "falling")
     elif rate < 1:
-        arrow, label = "→", "stable"
+        arrow, label = "→", tr("stable", "steady")
     elif rate < 2:
-        arrow, label = "↗", "en hausse"
+        arrow, label = "↗", tr("en hausse", "rising")
     else:
-        arrow, label = "↑", "en hausse rapide"
+        arrow, label = "↑", tr("en hausse rapide", "rising fast")
     return {"rate_mgdl_per_min": round(float(rate), 2), "arrow": arrow, "label": label}
 
 
@@ -66,19 +67,21 @@ class Forecaster:
         meals: DataFrame(ts, carbs, insulin) if the user logs meals, else None.
         now: the current time (defaults to the last reading)."""
         if readings.empty:
-            return {"status": "no_data", "message": "Aucune mesure reçue pour l'instant."}
+            return {"status": "no_data", "message": tr("Aucune mesure reçue pour l'instant.", "No readings received yet.")}
         last_t = readings.index.max()
         now = pd.Timestamp(now) if now is not None else last_t
         current = float(readings.loc[last_t]) if not isinstance(readings.loc[last_t], pd.Series) else float(readings.loc[last_t].iloc[-1])
         base = {"now": last_t.isoformat(), "current": {"time": last_t.isoformat(), "glucose_mgdl": round(current)}}
         age = (now - last_t).total_seconds() / 60
         if age > STALE_AFTER_MIN:
-            return base | {"status": "stale", "message": f"Dernière mesure il y a {age:.0f} min : pas de prévision fiable.",
+            return base | {"status": "stale", "message": tr(f"Dernière mesure il y a {age:.0f} min : pas de prévision fiable.",
+                                                            f"Last reading {age:.0f} min ago: no reliable forecast."),
                            "minutes_since_last_reading": round(age)}
         row, t = self.features_at_last(readings, meals, diabetes_type, history)
         if row is None or not bool(F.has_enough_history(row.to_frame().T).iloc[0]):
             return base | {"status": "insufficient_data",
-                           "message": "Il faut au moins une heure de mesures récentes pour prévoir."}
+                           "message": tr("Il faut au moins une heure de mesures récentes pour prévoir.",
+                                         "I need at least one hour of recent readings to forecast.")}
         g0 = float(row["g_now"])
         rate = float(row["d_3"]) / 15 if not np.isnan(row["d_3"]) else None
         curve = [{"minutes": 0, "time": t.isoformat(), "median": round(g0), "low": round(g0), "high": round(g0)}]

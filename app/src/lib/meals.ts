@@ -1,5 +1,8 @@
 // Petits utilitaires d'affichage des repas.
-const EMOJI: Record<string, string> = { 'Petit-déj': '🥐', Déjeuner: '🍝', Goûter: '🍪', Dîner: '🍲', Collation: '🍎' };
+const EMOJI: Record<string, string> = {
+  'Petit-déj': '🥐', Déjeuner: '🍝', Goûter: '🍪', Dîner: '🍲', Collation: '🍎',
+  Breakfast: '🥐', Lunch: '🍝', 'Afternoon snack': '🍪', Dinner: '🍲', Snack: '🍎',
+};
 
 export const mealEmoji = (label: string) => EMOJI[label] ?? '🍽️';
 

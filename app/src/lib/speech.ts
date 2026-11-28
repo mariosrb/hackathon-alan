@@ -1,5 +1,7 @@
 // Dictée en français : reconnaissance vocale du navigateur quand elle existe (Chrome, Safari en HTTPS),
 // sinon une simple boîte de saisie. Renvoie le texte, ou null si la personne annule.
+import { lang } from './i18n';
+
 export function dictate(question: string, onListening?: (on: boolean) => void): Promise<string | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const w = window as any;
@@ -19,7 +21,7 @@ export function dictate(question: string, onListening?: (on: boolean) => void): 
     };
     try {
       const rec = new SR();
-      rec.lang = 'fr-FR';
+      rec.lang = lang() === 'en' ? 'en-US' : 'fr-FR';
       rec.interimResults = false;
       rec.maxAlternatives = 1;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

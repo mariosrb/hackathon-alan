@@ -12,6 +12,7 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 
 from ..http import clean, get_service
+from ..i18n import tr
 from ..meal_bridge import MealNotFound, meal_api
 from ..service import GlycoService
 
@@ -50,7 +51,7 @@ def list_meals(user_id: str, hours: float = Query(24, gt=0, le=24 * 90), service
 @router.post("/users/{user_id}/meals", summary="Log a meal by hand (carbs, insulin); returns the updated forecast")
 def add_meal(user_id: str, m: MealIn, service: GlycoService = Depends(get_service)):
     if m.carbs_g is None and m.insulin_u is None:
-        raise HTTPException(422, "Indique au moins carbs_g ou insulin_u.")
+        raise HTTPException(422, tr("Indique au moins carbs_g ou insulin_u.", "Give at least carbs_g or insulin_u."))
     return clean(service.add_meal(user_id, m.carbs_g, m.insulin_u, m.description,
                                   pd.Timestamp(m.timestamp) if m.timestamp else None))
 
@@ -66,9 +67,10 @@ def confirm_meal(user_id: str, meal_id: str, body: MealConfirmIn | None = None,
         try:
             draft = store.get(meal_id)
         except MealNotFound:
-            raise HTTPException(404, f"Repas introuvable : {meal_id}") from None
+            raise HTTPException(404, tr(f"Repas introuvable : {meal_id}", f"Meal not found: {meal_id}")) from None
         if draft.status == "confirmed":
-            raise HTTPException(409, "Ce repas est déjà confirmé : il compte déjà dans la prévision.")
+            raise HTTPException(409, tr("Ce repas est déjà confirmé : il compte déjà dans la prévision.",
+                                        "This meal is already confirmed: it already counts in the forecast."))
         # storage convention: local wall-clock time without zone; default = now, simulated in a replay
         eaten = service.to_local(body.eaten_at) if body.eaten_at else service.now_for(user_id)
         eaten = eaten.floor("s")

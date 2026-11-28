@@ -1,7 +1,8 @@
 // 0 · Today d'Alan + ligne « Mon diabète » (artboard Paper F1-1)
 import type { CSSProperties } from 'react';
 import type { ScreenProps } from '../store';
-import { Chevron, FONT, ScreenRoot, StatusBar } from '../ui';
+import { Chevron, FONT, LangSwitch, ScreenRoot, StatusBar } from '../ui';
+import { t } from '../lib/i18n';
 
 const row: CSSProperties = {
   alignItems: 'center', backgroundColor: '#FBFBFE', borderColor: '#EEF0F7', borderRadius: '20px', borderStyle: 'solid', borderWidth: '1px',
@@ -36,7 +37,7 @@ export default function Today({ nav }: ScreenProps) {
       nav.go('depuis');
     }
   };
-  const notInDemo = () => nav.toast('Pas dans la démo');
+  const notInDemo = () => nav.toast(t('Pas dans la démo', 'Not in the demo'));
 
   const others = [
     { e: '❓', t: 'Weekly quiz', m: '4 - 20' },
@@ -62,6 +63,7 @@ export default function Today({ nav }: ScreenProps) {
           <div style={{ alignItems: 'center', backgroundColor: '#FFFFFFB3', borderRadius: '14px', display: 'flex', flexShrink: 0, height: '40px', justifyContent: 'center', width: '40px' }}>
             <div style={{ backgroundImage: 'radial-gradient(circle farthest-corner at 35% 30% in oklab, #8C8CFF 0%, #3B3BC9 100%)', borderRadius: '999px', flexShrink: 0, height: '18px', width: '18px' }} />
           </div>
+          <LangSwitch />
         </div>
         <div style={{ alignItems: 'baseline', display: 'flex', justifyContent: 'space-between', paddingInline: '20px', paddingTop: '22px' }}>
           <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '22px', fontWeight: 700, lineHeight: '28px' }}>500 berries today</div>
@@ -76,9 +78,9 @@ export default function Today({ nav }: ScreenProps) {
           style={{ ...row, backgroundColor: '#FFFFFF', borderColor: '#5B5BF0', borderWidth: '1.5px', boxShadow: '#5B5BF073 0px 8px 20px -10px' }}
         >
           <Drop id="today-drop" />
-          <div style={rowTitle}>Mon diabète</div>
+          <div style={rowTitle}>{t('Mon diabète', 'My diabetes')}</div>
           <div style={{ backgroundColor: '#EEEEFE', borderRadius: '999px', paddingBlock: '4px', paddingInline: '10px' }}>
-            <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '13px', fontWeight: 700, lineHeight: '16px' }}>Nouveau</div>
+            <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '13px', fontWeight: 700, lineHeight: '16px' }}>{t('Nouveau', 'New')}</div>
           </div>
           <Chevron />
         </button>

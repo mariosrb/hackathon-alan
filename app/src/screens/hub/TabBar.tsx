@@ -3,6 +3,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { HubTab, Nav } from '../../store';
 import { FONT, Img } from '../../ui';
 import { IMG } from '../../data';
+import { t } from '../../lib/i18n';
 
 const ACTIVE = '#5B5BF0';
 const INACTIVE = '#2B2B3A';
@@ -39,7 +40,7 @@ export default function TabBar({ nav }: { nav: Nav }) {
       }}
     >
       <Slot
-        active={tab === 'aujourdhui'} width={68} onClick={to('aujourdhui')} label="Aujourd’hui"
+        active={tab === 'aujourdhui'} width={68} onClick={to('aujourdhui')} label={t('Aujourd’hui', 'Today')}
         icon={
           <svg width="20" height="20" viewBox="0 0 24 24" style={{ display: 'inline-block', flexShrink: 0 }}>
             <path d="M3 12h4l2-5 4 10 2-5h6" fill="none" stroke={c('aujourdhui')} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -47,7 +48,7 @@ export default function TabBar({ nav }: { nav: Nav }) {
         }
       />
       <Slot
-        active={tab === 'parcours'} width={64} onClick={to('parcours')} label="Guide"
+        active={tab === 'parcours'} width={64} onClick={to('parcours')} label={t('Guide', 'Guide')}
         icon={
           <svg width="20" height="20" viewBox="0 0 24 24" style={{ display: 'inline-block', flexShrink: 0 }}>
             <path d="M5 19V5M5 5c3-2 6 2 9 0s4-1 5 0v8c-1-1-2-2-5 0s-6-2-9 0" fill="none" stroke={c('parcours')} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -56,7 +57,7 @@ export default function TabBar({ nav }: { nav: Nav }) {
       />
       <button
         className="tap"
-        aria-label={menu ? 'Fermer' : 'Photo du repas ou scan d’un produit'}
+        aria-label={menu ? t('Fermer', 'Close') : t('Photo du repas ou scan d’un produit', 'Meal photo or product scan')}
         aria-expanded={menu}
         onClick={() => setMenu((m) => !m)}
         style={{
@@ -73,7 +74,7 @@ export default function TabBar({ nav }: { nav: Nav }) {
         )}
       </button>
       <Slot
-        active={tab === 'repas'} width={64} onClick={to('repas')} label="Repas"
+        active={tab === 'repas'} width={64} onClick={to('repas')} label={t('Repas', 'Meals')}
         icon={
           <svg width="20" height="20" viewBox="0 0 24 24" style={{ display: 'inline-block', flexShrink: 0 }}>
             <path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 3c-2 0-3 3-3 6s1 4 3 4v8" fill="none" stroke={c('repas')} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -124,8 +125,8 @@ function CaptureMenu({ onPhoto, onScan, onClose }: { onPhoto: () => void; onScan
     <>
       <div className="fade-in" onClick={onClose} style={{ backgroundColor: '#0A0A1459', inset: 0, position: 'absolute', zIndex: 4 }} />
       <div style={{ bottom: '112px', display: 'flex', gap: '14px', justifyContent: 'center', left: 0, position: 'absolute', width: '100%', zIndex: 6 }}>
-        {choice(<CameraIcon color={ACTIVE} size={26} />, 'Mon repas', 'Prendre l’assiette en photo', onPhoto, 0)}
-        {choice(<BarcodeIcon color={ACTIVE} size={26} />, 'Un produit', 'Scanner le code-barres', onScan, 1)}
+        {choice(<CameraIcon color={ACTIVE} size={26} />, t('Mon repas', 'My meal'), t('Prendre l’assiette en photo', 'Take a photo of your plate'), onPhoto, 0)}
+        {choice(<BarcodeIcon color={ACTIVE} size={26} />, t('Un produit', 'A product'), t('Scanner le code-barres', 'Scan the barcode'), onScan, 1)}
       </div>
     </>
   );

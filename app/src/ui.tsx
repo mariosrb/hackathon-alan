@@ -1,6 +1,7 @@
 // Briques communes, copiées à l'identique des maquettes Paper.
 import type { CSSProperties, ReactNode } from 'react';
 import { isBare } from './lib/platform';
+import { setLang, t, useLang } from './lib/i18n';
 
 const BARE = isBare();
 
@@ -70,17 +71,18 @@ export function Chevron() {
 }
 
 // Barre du haut « Mon diabète » avec X à droite (et/ou retour à gauche).
-export function TopBar({ title = 'Mon diabète', onClose, onBack }: { title?: string; onClose?: () => void; onBack?: () => void }) {
+export function TopBar({ title, onClose, onBack }: { title?: string; onClose?: () => void; onBack?: () => void }) {
+  title ??= t('Mon diabète', 'My diabetes');
   return (
     <div style={{ alignItems: 'center', display: 'flex', flexShrink: 0, height: '44px', justifyContent: 'center', paddingInline: '15px', position: 'relative' }}>
       <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '15px', fontWeight: 500, lineHeight: '18px' }}>{title}</div>
       {onBack && (
-        <button className="tap" aria-label="Retour" onClick={onBack} style={{ ...iconBtn, left: '15px', boxShadow: 'none' }}>
+        <button className="tap" aria-label={t('Retour', 'Back')} onClick={onBack} style={{ ...iconBtn, left: '15px', boxShadow: 'none' }}>
           <BackIcon />
         </button>
       )}
       {onClose && (
-        <button className="tap" aria-label="Fermer" onClick={onClose} style={{ ...iconBtn, right: '15px' }}>
+        <button className="tap" aria-label={t('Fermer', 'Close')} onClick={onClose} style={{ ...iconBtn, right: '15px' }}>
           <CloseIcon />
         </button>
       )}
@@ -95,7 +97,7 @@ export function MedicalNote({ size = 15, icon = 18 }: { size?: number; icon?: nu
         <path d="M12 2C6.5 2 2 6 2 11c0 2.6 1.2 4.9 3.2 6.5L4.5 22l4.3-2.4c1 .3 2.1.4 3.2.4 5.5 0 10-4 10-9S17.5 2 12 2z" fill="#5B5BF0" />
         <path d="M12 15.5l-3.5-3.3a2.1 2.1 0 0 1 3-3l.5.5.5-.5a2.1 2.1 0 0 1 3 3z" fill="#FFFFFF" />
       </svg>
-      <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: `${size}px`, lineHeight: '18px' }}>Conçu avec l’équipe médicale d’Alan</div>
+      <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: `${size}px`, lineHeight: '18px' }}>{t('Conçu avec l’équipe médicale d’Alan', 'Designed with Alan’s medical team')}</div>
     </div>
   );
 }
@@ -124,5 +126,27 @@ export function Img({ src, w, h, style, className }: { src: string; w: number; h
       className={className}
       style={{ backgroundImage: `url(${src})`, backgroundPosition: '50%', backgroundRepeat: 'no-repeat', backgroundSize: 'contain', flexShrink: 0, height: `${h}px`, width: `${w}px`, ...style }}
     />
+  );
+}
+
+// Choix de la langue : « FR | EN », discret, dans le style des pastilles d'Alan
+export function LangSwitch({ style }: { style?: CSSProperties }) {
+  const lang = useLang();
+  const opt = (l: 'fr' | 'en', label: string) => (
+    <button
+      className="tap"
+      onClick={() => setLang(l)}
+      aria-pressed={lang === l}
+      style={{ backgroundColor: lang === l ? '#FFFFFF' : 'transparent', borderRadius: '999px', boxShadow: lang === l ? '0 1px 4px #1E1E3C22' : 'none',
+        color: lang === l ? '#2B2B3A' : '#6B6E85', fontFamily: FONT, fontSize: '12px', fontWeight: 800, padding: '5px 9px' }}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div style={{ backgroundColor: '#FFFFFF8C', borderRadius: '999px', display: 'flex', flexShrink: 0, gap: '2px', padding: '3px', ...style }} aria-label={t('Langue', 'Language')}>
+      {opt('fr', 'FR')}
+      {opt('en', 'EN')}
+    </div>
   );
 }

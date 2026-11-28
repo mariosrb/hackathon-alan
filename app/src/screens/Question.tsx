@@ -1,7 +1,8 @@
 // 3-6 · Questions d'onboarding (artboards Paper L8-1, NG-1, RO-1, PK-1)
 import type { CSSProperties } from 'react';
 import type { Nav, Screen } from '../store';
-import { IMG, QUESTIONS, type QuestionKey } from '../data';
+import { IMG, questions, type QuestionKey } from '../data';
+import { t } from '../lib/i18n';
 import { FONT, Img, PrimaryButton, ScreenRoot, StatusBar, TopBar } from '../ui';
 
 const card: CSSProperties = {
@@ -16,7 +17,7 @@ const label: CSSProperties = { color: '#5B5BF0', fontFamily: FONT, fontSize: '16
 type Props = { nav: Nav; q: QuestionKey; step: number; next: Screen };
 
 export default function Question({ nav, q, step, next }: Props) {
-  const question = QUESTIONS[q];
+  const question = questions()[q];
   const selected = nav.state.answers[q];
   const few = question.options.length <= 4;
 
@@ -47,7 +48,7 @@ export default function Question({ nav, q, step, next }: Props) {
         <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '25px', fontWeight: 700, lineHeight: '31px', textAlign: 'center' }}>{question.title}</div>
         <div style={{ backgroundColor: '#EEEEFE', borderRadius: '999px', paddingBlock: '6px', paddingInline: '14px' }}>
           <div style={{ color: '#3434B8', fontFamily: FONT, fontSize: '15px', fontWeight: 500, lineHeight: '18px' }}>
-            {question.multi ? 'Plusieurs réponses possibles' : 'Une seule réponse'}
+            {question.multi ? t('Plusieurs réponses possibles', 'Several answers possible') : t('Une seule réponse', 'One answer only')}
           </div>
         </div>
       </div>
@@ -62,9 +63,9 @@ export default function Question({ nav, q, step, next }: Props) {
         })}
       </div>
       <div style={{ alignItems: 'center', bottom: '34px', display: 'flex', flexDirection: 'column', gap: '14px', left: '22px', position: 'absolute', width: '346px' }}>
-        <PrimaryButton onClick={onContinue} disabled={!selected.length}>Continuer</PrimaryButton>
+        <PrimaryButton onClick={onContinue} disabled={!selected.length}>{t('Continuer', 'Continue')}</PrimaryButton>
         <button className="tap" onClick={() => nav.go(next)} style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '15px', fontWeight: 600, lineHeight: '18px' }}>
-          Je préfère ne pas dire
+          {t('Je préfère ne pas dire', 'I’d rather not say')}
         </button>
       </div>
     </ScreenRoot>

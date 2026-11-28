@@ -1,15 +1,21 @@
 // Backend times are the person's local wall-clock time, ISO without zone ("2026-11-28T13:05:00"),
 // sometimes with more than 3 decimals: JS dates only take milliseconds.
+import { lang } from './i18n';
+
 export function toDate(iso: string): Date {
   return new Date(iso.replace(/(\.\d{3})\d+/, '$1'));
 }
 
 export const ms = (iso: string) => toDate(iso).getTime();
 
-// "13h30", "8h"
+// "13h30", "8h" en français ; "1:30 pm", "8 am" en anglais
 export function hm(iso: string): string {
   const d = toDate(iso);
   const m = d.getMinutes();
+  if (lang() === 'en') {
+    const h = d.getHours() % 12 || 12;
+    return `${h}${m ? `:${String(m).padStart(2, '0')}` : ''} ${d.getHours() < 12 ? 'am' : 'pm'}`;
+  }
   return `${d.getHours()}h${m ? String(m).padStart(2, '0') : ''}`;
 }
 

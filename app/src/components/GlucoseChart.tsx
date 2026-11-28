@@ -4,7 +4,8 @@
 // L'échelle verticale est fixe (40-250, ou plus par paliers si besoin) : la courbe ne « bouge » pas d'un
 // rafraîchissement à l'autre.
 import type { CurvePoint, Reading } from '../api';
-import { ms } from '../lib/time';
+import { hm as hmIso, ms } from '../lib/time';
+import { t } from '../lib/i18n';
 
 type Props = {
   readings: Reading[];
@@ -34,9 +35,11 @@ const ZONES = {
 };
 const AXIS_W = 28; // colonne des valeurs à droite
 
-const hm = (t: number) => {
-  const d = new Date(t);
-  return `${d.getHours()}h${d.getMinutes() ? String(d.getMinutes()).padStart(2, '0') : ''}`;
+// heure locale d'un instant (ms), écrite comme le reste de l'app (13h30 / 1:30 pm)
+const hm = (at: number) => {
+  const d = new Date(at);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return hmIso(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00`);
 };
 
 export default function GlucoseChart({
@@ -80,9 +83,9 @@ export default function GlucoseChart({
       <text x={width - 2} y={y(LOW) + 4} textAnchor="end" fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="700" fill={ZONES.hypo.text}>70</text>
       {zoneLabels && (
         <>
-          <text x="8" y={top + 15} fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="800" fill={ZONES.hyper.text}>Hyper</text>
-          <text x="8" y={y(HIGH) + 15} fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="800" fill={ZONES.target.text}>Ta zone</text>
-          <text x="8" y={bottom - 6} fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="800" fill={ZONES.hypo.text}>Hypo</text>
+          <text x="8" y={top + 15} fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="800" fill={ZONES.hyper.text}>{t('Hyper', 'High')}</text>
+          <text x="8" y={y(HIGH) + 15} fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="800" fill={ZONES.target.text}>{t('Ta zone', 'Your range')}</text>
+          <text x="8" y={bottom - 6} fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="800" fill={ZONES.hypo.text}>{t('Hypo', 'Low')}</text>
         </>
       )}
     </>
@@ -92,7 +95,7 @@ export default function GlucoseChart({
     return (
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'block', flexShrink: 0 }}>
         {zones}
-        <text x={plotW / 2} y={y(125) + 4} textAnchor="middle" fontFamily="Nunito Sans Variable" fontSize="12" fill="#6B6E85">En attente des premières mesures…</text>
+        <text x={plotW / 2} y={y(125) + 4} textAnchor="middle" fontFamily="Nunito Sans Variable" fontSize="12" fill="#6B6E85">{t('En attente des premières mesures…', 'Waiting for the first readings…')}</text>
       </svg>
     );
   }
@@ -139,7 +142,7 @@ export default function GlucoseChart({
         {ticks.map((tk) => (
           <text key={tk.t} x={x(tk.t)} y={height - 4} textAnchor={tk.anchor} fontFamily="Nunito Sans Variable" fontSize="11"
             fontWeight={tk.strong ? 700 : 500} fill={tk.strong ? INK : '#A3A6B8'}>
-            {tk.strong && fut.length ? 'Maintenant' : hm(tk.t)}
+            {tk.strong && fut.length ? t('Maintenant', 'Now') : hm(tk.t)}
           </text>
         ))}
       </svg>
@@ -187,7 +190,7 @@ export default function GlucoseChart({
       {ticks.map((tk) => (
         <text key={tk.t} x={x(tk.t)} y={height - 5} textAnchor={tk.anchor} fontFamily="Nunito Sans Variable" fontSize="11"
           fontWeight={tk.strong ? 800 : 500} fill={tk.strong ? '#2B2B3A' : '#8A8DA8'}>
-          {tk.strong && fut.length ? 'Maintenant' : hm(tk.t)}
+          {tk.strong && fut.length ? t('Maintenant', 'Now') : hm(tk.t)}
         </text>
       ))}
     </svg>

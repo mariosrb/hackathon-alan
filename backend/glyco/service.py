@@ -10,6 +10,7 @@ import pandas as pd
 
 from . import signals as S
 from .config import Settings
+from .i18n import tr
 from .model import Forecaster
 from .report import build_report
 from .sources import LibreLinkUpSource, Replay, load_recording, pick_start
@@ -36,8 +37,9 @@ def forecast_peak(forecast: dict) -> dict | None:
 
 def meal_slot(ts: pd.Timestamp) -> str:
     h = ts.hour
-    return ("Petit-déj" if 4 <= h < 11 else "Déjeuner" if 11 <= h < 15 else "Goûter" if 15 <= h < 18
-            else "Dîner" if 18 <= h < 23 else "Collation")
+    return (tr("Petit-déj", "Breakfast") if 4 <= h < 11 else tr("Déjeuner", "Lunch") if 11 <= h < 15
+            else tr("Goûter", "Afternoon snack") if 15 <= h < 18 else tr("Dîner", "Dinner") if 18 <= h < 23
+            else tr("Collation", "Snack"))
 
 
 class GlycoService:
@@ -107,7 +109,7 @@ class GlycoService:
                 used = self.storage.count_events(user_id, now.normalize(), (S.WARNING, S.INFO))
                 if used >= self.settings.max_messages_per_day:
                     continue
-            self.storage.add_event(user_id, now, e.kind, e.severity, e.title, e.message, e.data)
+            self.storage.add_event(user_id, now, e.kind, e.severity, e.title, e.message, e.payload())
             sent.append(e)
         return sent
 
@@ -142,7 +144,8 @@ class GlycoService:
 
     def sync_librelinkup(self) -> dict:
         if self.llu is None:
-            raise RuntimeError("LibreLinkUp n'est pas configuré (LIBRELINKUP_EMAIL / LIBRELINKUP_PASSWORD).")
+            raise RuntimeError(tr("LibreLinkUp n'est pas configuré (LIBRELINKUP_EMAIL / LIBRELINKUP_PASSWORD).",
+                                  "LibreLinkUp is not set up (LIBRELINKUP_EMAIL / LIBRELINKUP_PASSWORD)."))
         uid, attempt = self.settings.llu_user_id, self.wall_now()
         try:
             points = self.llu.fetch()
@@ -166,7 +169,8 @@ class GlycoService:
         t0, found = (pd.Timestamp(start), True) if start else pick_start(series, scenario, warmup_hours=warmup)
         self.replays.pop(user_id, None)
         self.storage.clear_user_data(user_id)
-        self.storage.upsert_user(user_id, f"Démo ({source})", dtype, "replay", logs_meals=meals is not None)
+        self.storage.upsert_user(user_id, tr(f"Démo ({source})", f"Demo ({source})"), dtype, "replay",
+                                 logs_meals=meals is not None)
         self.replays[user_id] = Replay(series, meals, t0, speed, warmup_hours=warmup, wall_now=self.wall_now())
         self.tick_replay(user_id)
         return {"user_id": user_id, "source": source, "scenario": scenario, "scenario_found": found, "speed": speed,
@@ -234,7 +238,8 @@ class GlycoService:
         live = mode == "live" or (mode == "auto" and sensor == "libre" and self.llu is not None)
         if live:
             if self.llu is None:
-                raise RuntimeError("Aucun capteur Libre n'est configuré (LLU_EMAIL / LLU_PASSWORD dans .env).")
+                raise RuntimeError(tr("Aucun capteur Libre n'est configuré (LLU_EMAIL / LLU_PASSWORD dans .env).",
+                                      "No Libre sensor is set up yet (LLU_EMAIL / LLU_PASSWORD in .env)."))
             self.sync_librelinkup()
             user_id, source = self.settings.llu_user_id, "librelinkup"
         else:
@@ -258,6 +263,8 @@ class GlycoService:
         rep["user"] = {"id": user["id"], "name": user["name"], "diabetes_type": user["diabetes_type"]}
         rep["generated_at"] = now.isoformat()
         rep["mo_notifications"] = self.storage.get_events(user_id, now - pd.Timedelta(days=days))[:50]
-        rep["disclaimer"] = ("Rapport informatif généré à partir des mesures du capteur. Il ne remplace pas "
-                             "l'avis d'un professionnel de santé.")
+        rep["disclaimer"] = tr("Rapport informatif généré à partir des mesures du capteur. Il ne remplace pas "
+                               "l'avis d'un professionnel de santé.",
+                               "Informational report generated from the sensor's readings. It does not replace the "
+                               "advice of a healthcare professional.")
         return rep
