@@ -7,6 +7,8 @@ import { useSwipeBack } from './hooks/useSwipeBack';
 const PHONE_W = 390;
 const PHONE_H = 844;
 const BEZEL = 12;
+// Presenter panel (data source switch, restart) is hidden; add ?panneau to the URL to show it
+const SHOW_PANEL = new URLSearchParams(window.location.search).has('panneau');
 
 // Sur ordinateur, l'app s'affiche dans un iPhone dessiné (réduit si la fenêtre est petite). Dans l'app iOS
 // (Capacitor) ou sur un téléphone, elle prend tout l'écran : l'écran 390×844 des maquettes est mis à
@@ -151,7 +153,7 @@ export default function App() {
           {toastMsg && <div className="toast">{toastMsg}</div>}
         </div>
       </div>
-      {!bare && <div className="hint">
+      {!bare && SHOW_PANEL && <div className="hint">
         <b>Alan · Mon diabète</b>
         <br />
         Prototype cliquable du hackathon. Tape sur <b>« Mon diabète »</b> pour lancer l’onboarding.
