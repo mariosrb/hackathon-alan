@@ -1,5 +1,8 @@
-// Courbe de glycémie : mesures passées (trait plein), prévision (pointillés + bande 80 %), zone cible
-// 70-180 en fond, repas et repères numérotés. Même style que les courbes dessinées des maquettes.
+// Courbe de glycémie lisible pour quelqu'un qui découvre son diabète : trois zones nommées (hyper au-dessus
+// de 180, ta zone 70-180, hypo sous 70) avec leurs valeurs, les mesures passées (trait plein), la prévision
+// (pointillés + bande « 8 fois sur 10 »), un trait « maintenant », les repas.
+// L'échelle verticale est fixe (40-250, ou plus par paliers si besoin) : la courbe ne « bouge » pas d'un
+// rafraîchissement à l'autre.
 import type { CurvePoint, Reading } from '../api';
 import { ms } from '../lib/time';
 
@@ -14,12 +17,27 @@ type Props = {
   width?: number;
   height?: number;
   showFutureLabel?: boolean;
+  zoneLabels?: boolean; // noms des zones (Hyper, Ta zone, Hypo) dans le graphique
 };
 
 const VIOLET = '#5B5BF0';
+const LOW = 70;
+const HIGH = 180;
+const ZONES = {
+  hyper: { fill: '#FFF3E6', text: '#C2621F' },
+  target: { fill: '#EEF8F1', text: '#2E7D46' },
+  hypo: { fill: '#FDECEE', text: '#C23A4E' },
+};
+const AXIS_W = 28; // colonne des valeurs à droite
+
+const hm = (t: number) => {
+  const d = new Date(t);
+  return `${d.getHours()}h${d.getMinutes() ? String(d.getMinutes()).padStart(2, '0') : ''}`;
+};
 
 export default function GlucoseChart({
-  readings, now, curve, pastHours = 3, futureMinutes = 120, meals = [], marks = [], width = 326, height = 104, showFutureLabel = true,
+  readings, now, curve, pastHours = 3, futureMinutes = 120, meals = [], marks = [], width = 326, height = 170, showFutureLabel = true,
+  zoneLabels = true,
 }: Props) {
   const tNow = ms(now);
   const t0 = tNow - pastHours * 3600_000;
@@ -27,27 +45,48 @@ export default function GlucoseChart({
   const past = readings.filter((r) => ms(r.time) >= t0 && ms(r.time) <= tNow);
   const future = (curve ?? []).filter((p) => ms(p.time) <= t1 + 60_000);
 
-  const values = [...past.map((r) => r.glucose_mgdl), ...future.flatMap((p) => [p.low, p.high])];
+  // échelle fixe, élargie par paliers seulement si la glycémie dépasse vraiment
+  const peak = Math.max(0, ...past.map((r) => r.glucose_mgdl), ...future.map((p) => p.median));
+  const yMax = peak > 340 ? 400 : peak > 290 ? 350 : peak > 240 ? 300 : 250;
   const yMin = 40;
-  const yMax = Math.max(220, ...values.map((v) => v + 15));
-  const top = 6;
-  const bottom = height - 20;
-  const x = (t: number) => ((t - t0) / Math.max(1, t1 - t0)) * width;
+  const plotW = width - AXIS_W;
+  const top = 8;
+  const bottom = height - 22;
+  const x = (t: number) => ((t - t0) / Math.max(1, t1 - t0)) * plotW;
   const y = (v: number) => bottom - ((Math.min(Math.max(v, yMin), yMax) - yMin) / (yMax - yMin)) * (bottom - top);
   const line = (pts: [number, number][]) => pts.map(([px, py], k) => `${k ? 'L' : 'M'}${px.toFixed(1)} ${py.toFixed(1)}`).join(' ');
 
-  // valeur de la courbe à un instant : mesure la plus proche
   const valueAt = (t: number) => {
     let best = past[0];
     for (const r of past) if (Math.abs(ms(r.time) - t) < Math.abs(ms(best.time) - t)) best = r;
     return best?.glucose_mgdl;
   };
 
+  const zones = (
+    <>
+      <rect x="0" y={top} width={plotW} height={y(HIGH) - top} rx="10" fill={ZONES.hyper.fill} />
+      <rect x="0" y={y(HIGH)} width={plotW} height={y(LOW) - y(HIGH)} fill={ZONES.target.fill} />
+      <rect x="0" y={y(LOW)} width={plotW} height={bottom - y(LOW)} rx="10" fill={ZONES.hypo.fill} />
+      <line x1="0" x2={plotW} y1={y(HIGH)} y2={y(HIGH)} stroke="#F0C9A0" strokeWidth="1" strokeDasharray="3 4" />
+      <line x1="0" x2={plotW} y1={y(LOW)} y2={y(LOW)} stroke="#F2B8C0" strokeWidth="1" strokeDasharray="3 4" />
+      {/* valeurs des limites, à droite */}
+      <text x={width - 2} y={y(HIGH) + 4} textAnchor="end" fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="700" fill={ZONES.hyper.text}>180</text>
+      <text x={width - 2} y={y(LOW) + 4} textAnchor="end" fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="700" fill={ZONES.hypo.text}>70</text>
+      {zoneLabels && (
+        <>
+          <text x="8" y={top + 15} fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="800" fill={ZONES.hyper.text}>Hyper</text>
+          <text x="8" y={y(HIGH) + 15} fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="800" fill={ZONES.target.text}>Ta zone</text>
+          <text x="8" y={bottom - 6} fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="800" fill={ZONES.hypo.text}>Hypo</text>
+        </>
+      )}
+    </>
+  );
+
   if (!past.length) {
     return (
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'inline-block', flexShrink: 0 }}>
-        <rect x="0" y={y(180)} width={width} height={y(70) - y(180)} rx="8" fill="#EEEEFE" />
-        <text x={width / 2} y={y(125) + 4} textAnchor="middle" fontFamily="Nunito Sans Variable" fontSize="12" fill="#8A8DA8">En attente des premières mesures…</text>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'block', flexShrink: 0 }}>
+        {zones}
+        <text x={plotW / 2} y={y(125) + 4} textAnchor="middle" fontFamily="Nunito Sans Variable" fontSize="12" fill="#6B6E85">En attente des premières mesures…</text>
       </svg>
     );
   }
@@ -59,26 +98,33 @@ export default function GlucoseChart({
   const band = fut.length
     ? `${line(fut.map((p) => [x(ms(p.time)), y(p.high)]))} ${fut.slice().reverse().map((p) => `L${x(ms(p.time)).toFixed(1)} ${y(p.low).toFixed(1)}`).join(' ')} Z`
     : '';
+  const end = fut[fut.length - 1];
+  const xNow = x(ms(last.time));
 
-  // par ordre de priorité ; on saute un repère trop proche d'un autre déjà posé (sinon les heures se chevauchent)
-  const wanted: { t: number; anchor: 'start' | 'middle' | 'end'; label?: string }[] = [
-    { t: tNow, anchor: fut.length ? 'middle' : 'end', label: 'Maintenant' },
+  // heures en bas : par ordre de priorité, sans chevauchement
+  const wanted: { t: number; anchor: 'start' | 'middle' | 'end'; strong?: boolean }[] = [
+    { t: ms(last.time), anchor: fut.length ? 'middle' : 'end', strong: true },
     ...(fut.length && showFutureLabel ? [{ t: t1, anchor: 'end' as const }] : []),
     { t: t0, anchor: 'start' },
     { t: t0 + (tNow - t0) / 2, anchor: 'middle' },
   ];
   const ticks = wanted.reduce<typeof wanted>((kept, tk) => (kept.some((k) => Math.abs(x(k.t) - x(tk.t)) < 62) ? kept : [...kept, tk]), []);
-  const label = (t: number) => {
-    const d = new Date(t);
-    return `${d.getHours()}h${d.getMinutes() ? String(d.getMinutes()).padStart(2, '0') : ''}`;
-  };
 
   return (
-    <svg className="draw" width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'inline-block', flexShrink: 0, overflow: 'visible' }}>
-      <rect x="0" y={y(180)} width={width} height={Math.max(0, y(70) - y(180))} rx="8" fill="#EEEEFE" />
-      {band && <path d={band} fill={VIOLET} style={{ opacity: 0.14 }} />}
-      <path className="main" pathLength={700} d={pastPath} fill="none" stroke={VIOLET} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-      {futPath && <path d={futPath} fill="none" stroke={VIOLET} strokeWidth="3" strokeLinecap="round" strokeDasharray="6 6" />}
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'block', flexShrink: 0, overflow: 'visible' }}>
+      {zones}
+      {/* le futur : fond légèrement grisé à droite du trait « maintenant » */}
+      {fut.length > 0 && <rect x={xNow} y={top} width={plotW - xNow} height={bottom - top} fill="#5B5BF0" opacity="0.04" />}
+      {fut.length > 0 && <line x1={xNow} x2={xNow} y1={top} y2={bottom} stroke="#2B2B3A" strokeOpacity="0.25" strokeWidth="1.5" strokeDasharray="2 4" />}
+      {band && <path d={band} fill={VIOLET} style={{ opacity: 0.16 }} />}
+      <path d={pastPath} fill="none" stroke={VIOLET} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      {futPath && <path d={futPath} fill="none" stroke={VIOLET} strokeWidth="3" strokeLinecap="round" strokeDasharray="5 6" />}
+      {end && showFutureLabel && (
+        <g>
+          <circle cx={x(ms(end.time))} cy={y(end.median)} r="4.5" fill="#FFFFFF" stroke={VIOLET} strokeWidth="2.5" />
+          <text x={x(ms(end.time)) - 8} y={y(end.median) - 10} textAnchor="end" fontFamily="Nunito Sans Variable" fontSize="11" fontWeight="800" fill={VIOLET}>~{end.median}</text>
+        </g>
+      )}
       {meals
         .filter((m) => ms(m.time) >= t0 && ms(m.time) <= tNow)
         .map((m) => {
@@ -86,7 +132,7 @@ export default function GlucoseChart({
           if (v === undefined) return null;
           return (
             <g key={m.time}>
-              <circle cx={x(ms(m.time))} cy={y(v)} r="11" fill={VIOLET} stroke="#FFFFFF" strokeWidth="2" />
+              <circle cx={x(ms(m.time))} cy={y(v)} r="11" fill="#FFFFFF" stroke={VIOLET} strokeWidth="2" />
               <text x={x(ms(m.time))} y={y(v) + 4} textAnchor="middle" fontSize="11">{m.emoji}</text>
             </g>
           );
@@ -101,11 +147,11 @@ export default function GlucoseChart({
           </g>
         );
       })}
-      <circle cx={x(ms(last.time))} cy={y(last.glucose_mgdl)} r="6" fill={VIOLET} stroke="#FFFFFF" strokeWidth="3" />
+      <circle cx={xNow} cy={y(last.glucose_mgdl)} r="6.5" fill={VIOLET} stroke="#FFFFFF" strokeWidth="3" />
       {ticks.map((tk) => (
-        <text key={tk.t} x={x(tk.t)} y={height - 4} textAnchor={tk.anchor} fontFamily="Nunito Sans Variable" fontSize="11"
-          fontWeight={tk.label ? 700 : 400} fill={tk.label ? '#2B2B3A' : '#8A8DA8'}>
-          {tk.label && fut.length ? tk.label : label(tk.t)}
+        <text key={tk.t} x={x(tk.t)} y={height - 5} textAnchor={tk.anchor} fontFamily="Nunito Sans Variable" fontSize="11"
+          fontWeight={tk.strong ? 800 : 500} fill={tk.strong ? '#2B2B3A' : '#8A8DA8'}>
+          {tk.strong && fut.length ? 'Maintenant' : hm(tk.t)}
         </text>
       ))}
     </svg>

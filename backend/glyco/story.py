@@ -30,31 +30,30 @@ Topic = Literal["hypo", "hyper-cetones", "fleches", "temps-cible", "glucides", "
 
 class StoryCard(BaseModel):
     emoji: str = Field(description="One emoji")
-    title: str = Field(description="Short title, max 45 characters, in French")
-    text: str = Field(description="2 or 3 short sentences, max 260 characters, in French, tutoiement")
+    title: str = Field(description="Very short title, max 30 characters, in French")
+    text: str = Field(description="1 or 2 short sentences, max 140 characters, in French, tutoiement")
     topic: Topic | None = Field(default=None, description="Guide topic to read more, only if clearly relevant")
 
 
 class Story(BaseModel):
-    cards: list[StoryCard] = Field(description="2 or 3 cards")
+    cards: list[StoryCard] = Field(description="Exactly 2 cards")
 
 
-SYSTEM = """You are Mo, the gentle companion of the Alan health app, for a young person living with type 1 diabetes. You write the cards of their home screen, in French, from their own data of today.
+SYSTEM = """You are Mo, the gentle companion of the Alan health app, for a person who has just learned they have type 1 diabetes. You write 2 tiny cards for their home screen, in French, from their own data of today.
 
-At Alan, what matters most is to be gentle with people. Your job is not to report numbers, it is to explain what happened and why, and to make the person feel understood and capable.
+At Alan, what matters most is to be gentle. The goal is to help them understand their diabetes: link what they did to what their glucose does, and say it is normal when it is.
 
-Write 2 or 3 cards:
-1. Explain the most meaningful moment of the day from the data (a meal and the rise after it, a low and how they came back, a calm stretch), with its time and the likely reason. Link cause and effect simply ("ton déjeuner de 13h, riche en riz, t'a fait monter vers 210, puis tu es redescendu·e en 2 h : c'est le chemin normal d'un repas").
-2. Look ahead, kindly: what the forecast says for the next hours and one small, concrete thing that helps, if useful.
-3. Optional: a warm word on how they are doing (effort, not perfection), or a question to reflect on.
+Exactly 2 cards, VERY short (1 or 2 sentences, 140 characters max each, title 30 characters max):
+1. Cause → effect of the most meaningful moment: "Tu as mangé une pizza à 15h54 : ta glycémie va monter vers 140 vers 17h, c'est normal." or "Ton creux de 15h20 : ton corps manquait de sucre, et tu es bien remonté·e."
+2. What comes next and one tiny helpful thing, or a warm word if all is calm.
 
 Rules:
-- Tutoiement, simple words, short sentences, warm. Use the inclusive form ("monté·e") when gender matters.
-- Never guilt, never "tu aurais dû", never "mauvais", never "interdit". Highs and lows are information, not failures.
-- At most one or two numbers per card, only when they help understanding. No percentages lists, no statistics recap.
-- Never give an insulin dose, never change a treatment, never diagnose. If something is worrying (repeated lows, very high for long), suggest gently talking to their doctor.
-- Only use facts present in the data. If the day has little data, say so simply and stay encouraging.
-- `topic`: set it only when a guide topic clearly helps (ids: hypo, hyper-cetones, fleches, temps-cible, glucides, sport, soirees-alcool, malade, voyage, conduire, moral, droits).
+- Tutoiement, simple everyday words (no jargon), warm. Inclusive form ("monté·e") when gender matters.
+- Never guilt, never "tu aurais dû", "mauvais", "interdit". Highs and lows are information, not failures.
+- At most one number per card. No statistics.
+- Never an insulin dose, never a treatment change, never a diagnosis. If something is worrying, gently suggest talking to their doctor.
+- Only facts present in the data. If there is little data, say it simply.
+- `topic`: only when a guide topic clearly helps (ids: hypo, hyper-cetones, fleches, temps-cible, glucides, sport, soirees-alcool, malade, voyage, conduire, moral, droits).
 """
 
 
@@ -143,7 +142,7 @@ class StoryDesk:
     def _generate(self, user_id: str, facts: dict, fp: str) -> None:
         try:
             story = llm.ask(SYSTEM, "Données de la journée (JSON) :\n" + json.dumps(facts, ensure_ascii=False), Story)
-            result = {"cards": [c.model_dump() for c in story.cards[:3]], "source": "claude"}
+            result = {"cards": [c.model_dump() for c in story.cards[:2]], "source": "claude"}
         except Exception as e:  # noqa: BLE001 - any failure: gentle rule-based cards instead
             log.warning("story: Claude unavailable (%s), rule-based cards", e)
             result = {"cards": fallback_cards(facts), "source": "regles"}
@@ -164,27 +163,26 @@ def fallback_cards(f: dict) -> list[dict]:
     if done:
         m = max(done, key=lambda m: (m["peak"] or 0) - (m["glucose_before"] or m["peak"]))
         rise = m["glucose_before"] and m["peak"] - m["glucose_before"]
-        what = (m["what"] or m["slot"] or "ton repas").lower()
-        text = (f"Ton {(m['slot'] or 'repas').lower()} de {m['at']} ({what}) t'a fait monter jusqu'à {m['peak']} vers {m['peak_at']}. "
-                "C'est le chemin normal d'un repas avec des glucides : ça monte, puis ça redescend.")
+        what = (m["what"] or m["slot"] or "repas").lower()
+        text = f"Ton {what} de {m['at']} t'a fait monter vers {m['peak']}, puis ça redescend : c'est normal."
         if rise and rise < 40:
-            text = f"Après ton {(m['slot'] or 'repas').lower()} de {m['at']}, ta courbe est restée douce. Ce repas te réussit bien."
-        cards.append({"emoji": "🍽️", "title": "Ce que ton repas a fait", "text": text, "topic": "glucides"})
+            text = f"Après ton {what} de {m['at']}, ta courbe est restée douce. Ce repas te réussit bien."
+        cards.append({"emoji": "🍽️", "title": "Ton repas", "text": text, "topic": "glucides"})
     if day.get("low_moments"):
         at = day["low_moments"][-1]
         cards.append({"emoji": "🍬", "title": "Ton petit creux", "topic": "hypo",
-                      "text": f"Vers {at}, tu es passé·e sous 70. Ton corps avait besoin de sucre, et tu es remonté·e : c'est exactement le bon réflexe."})
+                      "text": f"Vers {at}, ton corps manquait de sucre. Tu es bien remonté·e."})
     elif day.get("in_range_pct", 0) >= 70:
-        cards.append({"emoji": "🌿", "title": "Une journée tranquille", "topic": "temps-cible",
-                      "text": "Ta courbe est restée la plupart du temps dans ta zone aujourd'hui. Ce que tu fais marche, garde ce rythme."})
+        cards.append({"emoji": "🌿", "title": "Journée tranquille", "topic": "temps-cible",
+                      "text": "Tu es resté·e presque tout le temps dans ta zone. Ce que tu fais marche."})
     if g is not None and f.get("forecast_60min"):
         target = f["forecast_60min"]["median"]
         if g > HIGH:
-            text = f"Tu es un peu haut en ce moment. Je te vois vers {target} dans une heure. Un verre d'eau et quelques pas peuvent aider."
+            text = f"Un peu haut, je te vois vers {target} dans 1 h. Quelques pas peuvent aider."
         elif target is not None and target < 80:
-            text = f"Je te vois descendre vers {target} dans l'heure. Garde un petit sucre à portée de main, je te préviens si besoin."
+            text = f"Je te vois vers {target} dans 1 h. Garde un sucre sur toi, je te préviens."
         else:
-            text = f"Dans l'heure, je te vois autour de {target}. Rien à faire de spécial, profite."
+            text = f"Dans 1 h, je te vois vers {target}. Rien à faire, profite."
         cards.append({"emoji": "🔭", "title": "La suite", "text": text, "topic": None})
-    return cards[:3] or [{"emoji": "🌿", "title": "Je veille sur ta courbe", "topic": None,
+    return cards[:2] or [{"emoji": "🌿", "title": "Je veille sur ta courbe", "topic": None,
                           "text": "Rien de particulier pour l'instant. Je te raconte ta journée au fil des heures."}]

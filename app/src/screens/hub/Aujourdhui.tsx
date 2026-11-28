@@ -71,9 +71,12 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
 
   return (
     <div className="hub-scroll" style={{ flex: '1 1 0%', minHeight: 0, overflowX: 'hidden', overflowY: 'auto', paddingBottom: '120px' }}>
-      {/* Courbe en direct */}
+      {/* Courbe en direct : on la touche pour la voir en grand, avec la prévision expliquée */}
       <div
-        className="rise"
+        className="rise tap"
+        role="button"
+        aria-label="Voir ma courbe et ma prévision en grand"
+        onClick={() => nav.go('courbe')}
         style={{
           backgroundColor: '#FAFAFE', borderColor: '#EEF0F7', borderRadius: '24px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', flexDirection: 'column',
           gap: '10px', marginLeft: '15px', marginRight: '15px', marginTop: '14px', padding: '16px', ['--i' as string]: 0,
@@ -96,8 +99,11 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
         {glucose.data ? (
           <GlucoseChart readings={glucose.data.readings} now={glucose.data.now} curve={fc?.status === 'ok' ? fc.curve : undefined} meals={mealMarks} />
         ) : (
-          <div style={{ height: '104px' }} />
+          <div style={{ height: '170px' }} />
         )}
+        <div style={{ alignItems: 'center', color: '#5B5BF0', display: 'flex', fontFamily: FONT, fontSize: '13px', fontWeight: 700, gap: '4px', justifyContent: 'flex-end', marginTop: '-4px' }}>
+          Voir ma prévision en grand ›
+        </div>
         <div style={{ alignItems: 'start', display: 'flex', gap: '10px', paddingTop: '2px' }}>
           <Img src={IMG.moAvatar} w={30} h={30} />
           <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', lineHeight: '20px' }}>

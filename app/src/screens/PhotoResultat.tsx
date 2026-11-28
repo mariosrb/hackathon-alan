@@ -3,7 +3,7 @@ import { useEffect, useMemo, type CSSProperties } from 'react';
 import type { ScreenProps } from '../store';
 import { FONT, Img, PrimaryButton, ScreenRoot, StatusBar, TopBar } from '../ui';
 import { IMG } from '../data';
-import { glyco } from '../api';
+import { glyco, type MealDraft } from '../api';
 import GlucoseChart from '../components/GlucoseChart';
 import { usePolling } from '../hooks/usePolling';
 import { approxGrams, sumKnown } from '../lib/meals';
@@ -43,6 +43,7 @@ export default function PhotoResultat({ nav }: ScreenProps) {
     [meal?.id],
   );
   const light = (meal?.totals.carbs_g ?? 0) < 20;
+  const explain = meal ? explainMeal(meal, peak?.glucose_mgdl ?? null, peak?.time ?? null, startGlucose) : '';
   useEffect(() => {
     if (tips.length) nav.set((s) => ({ recentTips: [...tips.map((t) => t.id), ...s.recentTips.filter((id) => !tips.some((t) => t.id === id))].slice(0, 9) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,6 +98,11 @@ export default function PhotoResultat({ nav }: ScreenProps) {
           <div style={tileValue}>{approxGrams(protein)}</div>
         </div>
       </div>
+      {/* Mo explique ce que ce repas va faire : d'où viennent les glucides, quand arrive le pic, et que c'est normal */}
+      <div className="rise" style={{ '--i': 2, alignItems: 'start', backgroundColor: '#F1F1FE', borderRadius: '20px', display: 'flex', gap: '10px', margin: '10px 15px 0', padding: '12px 14px' } as CSSProperties}>
+        <Img src={IMG.moAvatar} w={30} h={30} />
+        <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', lineHeight: '21px' }}>{explain}</div>
+      </div>
       <div className="rise" style={{ '--i': 2, backgroundColor: '#FAFAFE', borderColor: '#EEF0F7', borderRadius: '22px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', flexDirection: 'column', gap: '8px', marginLeft: '15px', marginRight: '15px', marginTop: '10px', paddingBottom: '10px', paddingInline: '16px', paddingTop: '14px' } as CSSProperties}>
         <div style={{ alignItems: 'center', display: 'flex', justifyContent: 'space-between' }}>
           <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '18px' }}>Effet sur ta glycémie</div>
@@ -107,7 +113,7 @@ export default function PhotoResultat({ nav }: ScreenProps) {
           </div>
         </div>
         {fc?.status === 'ok' && glucose ? (
-          <GlucoseChart readings={glucose.readings} now={fc.current?.time ?? glucose.now} curve={fc.curve} pastHours={0.75} height={118} />
+          <GlucoseChart readings={glucose.readings} now={fc.current?.time ?? glucose.now} curve={fc.curve} pastHours={0.75} height={160} />
         ) : (
           <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '13px', padding: '8px 0' }}>{fc?.message ?? 'Je calcule ta courbe…'}</div>
         )}
@@ -143,4 +149,16 @@ export default function PhotoResultat({ nav }: ScreenProps) {
       </div>
     </ScreenRoot>
   );
+}
+
+// Une phrase simple pour quelqu'un qui découvre son diabète : les glucides font monter, d'où ils viennent,
+// quand arrive le pic, et que c'est normal.
+function explainMeal(meal: MealDraft, peak: number | null, peakTime: string | null, start: number | null): string {
+  const carbs = Math.round(meal.totals.carbs_g ?? 0);
+  if (carbs < 15) return `Ce repas contient très peu de glucides (≈ ${carbs} g) : ta glycémie devrait à peine bouger.`;
+  const items = [...(meal.items ?? [])].filter((i) => (i.nutrients?.carbs_g ?? 0) > 0).sort((a, b) => (b.nutrients.carbs_g ?? 0) - (a.nutrients.carbs_g ?? 0));
+  const main = items[0];
+  const source = main && (main.nutrients.carbs_g ?? 0) >= carbs * 0.5 ? `, surtout dans ${main.name.toLowerCase()}` : '';
+  const rise = peak && peakTime ? ` Ta glycémie va monter${start ? ` de ${start}` : ''} vers ${peak} vers ${hm(peakTime)}, puis redescendre.` : ' Ta glycémie va monter un peu, puis redescendre.';
+  return `Ce repas t’apporte ≈ ${carbs} g de glucides${source} : ce sont eux qui font monter le sucre dans le sang.${rise} C’est l’effet normal d’un repas.`;
 }

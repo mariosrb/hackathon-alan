@@ -18,7 +18,8 @@ export type Screen =
   | 'hub' // 13-16 · Mon diabète (onglets Aujourd'hui, Parcours, Repas, Mo)
   | 'medecin' // 17 · Parler à un médecin Alan (partage des données, puis messagerie)
   | 'scan' // 18 · Scanner le code-barres d'un produit
-  | 'produit'; // 19 · Ce que le produit fait à la glycémie (vert / jaune / rouge)
+  | 'produit' // 19 · Ce que le produit fait à la glycémie (vert / jaune / rouge)
+  | 'courbe'; // 20 · La courbe en grand : la prévision expliquée
 
 export type HubTab = 'aujourdhui' | 'parcours' | 'repas' | 'mo'; // 'parcours' = onglet « Mon guide »
 

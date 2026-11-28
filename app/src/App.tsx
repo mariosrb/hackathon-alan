@@ -55,6 +55,7 @@ import Hub from './screens/Hub';
 import Medecin from './screens/Medecin';
 import Scan from './screens/Scan';
 import Produit from './screens/Produit';
+import Courbe from './screens/Courbe';
 import BackendPanel from './components/BackendPanel';
 
 export default function App() {
@@ -131,6 +132,7 @@ export default function App() {
       case 'medecin': return <Medecin nav={nav} />;
       case 'scan': return <Scan nav={nav} />;
       case 'produit': return <Produit nav={nav} />;
+      case 'courbe': return <Courbe nav={nav} />;
     }
   })();
 
