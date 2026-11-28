@@ -1,0 +1,13 @@
+group_label,people,horizon_min,lever,rmse_base,rmse_with_lever,reduction_pct,source
+Diabète de type 1 (avec insuline),50,30,Historique 3 h + profil de la personne,18.2,17.1,6.0,ml/experiments.py
+Diabète de type 1 (avec insuline),50,30,Repas notés (photo),18.2,17.9,1.6,ml/experiments.py
+Diabète de type 1 (avec insuline),50,30,Tout ensemble,18.2,17.0,6.6,ml/experiments.py
+Diabète de type 1 (avec insuline),50,60,Historique 3 h + profil de la personne,31.0,29.7,4.2,ml/experiments.py
+Diabète de type 1 (avec insuline),50,60,Repas notés (photo),31.0,30.8,0.6,ml/experiments.py
+Diabète de type 1 (avec insuline),50,60,Tout ensemble,31.0,29.6,4.5,ml/experiments.py
+"Sans insuline (DT2, prédiabète)",45,30,Historique 3 h + profil de la personne,15.4,14.5,5.8,ml/experiments.py
+"Sans insuline (DT2, prédiabète)",45,30,Repas notés (photo),15.4,14.5,5.8,ml/experiments.py
+"Sans insuline (DT2, prédiabète)",45,30,Tout ensemble,15.4,13.6,11.7,ml/experiments.py
+"Sans insuline (DT2, prédiabète)",45,60,Historique 3 h + profil de la personne,21.9,19.4,11.4,ml/experiments.py
+"Sans insuline (DT2, prédiabète)",45,60,Repas notés (photo),21.9,19.3,11.9,ml/experiments.py
+"Sans insuline (DT2, prédiabète)",45,60,Tout ensemble,21.9,18.6,15.1,ml/experiments.py

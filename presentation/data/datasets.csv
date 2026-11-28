@@ -1,0 +1,11 @@
+dataset,group,recordings,windows,days
+azt1d,T1D,25,298566,1037.0
+big_ideas,healthy,8,17557,61.0
+big_ideas,prediabetes,8,19005,66.0
+cgmacros,T2D,14,39828,138.0
+cgmacros,healthy,15,42238,147.0
+cgmacros,prediabetes,16,44440,154.0
+friend,friend,1,25697,89.0
+hupa_ucm,T1D,25,309117,1073.0
+shanghai,T1D,16,46842,163.0
+shanghai,T2D,106,333441,1158.0

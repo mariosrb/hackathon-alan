@@ -1,0 +1,4 @@
+group,group_label,days,evening_peak_if_17h_above_180_pct,evening_peak_if_17h_below_140_pct,hypo_60min_if_falling_2_pct,hypo_60min_if_falling_3_pct,hypo_60min_baseline_pct,source
+friend,Notre ami,90,83,22,24,30,7,ml/evaluate_all.py
+T1D,Diabète de type 1 (66),2274,43,10,17,23,8,ml/evaluate_all.py
+T2D,Diabète de type 2 (120),1313,38,3,9,10,3,ml/evaluate_all.py

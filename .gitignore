@@ -1,0 +1,14 @@
+# Personal health data: never commit
+data/private/
+*.pdf
+.venv/
+__pycache__/
+.DS_Store
+# Public datasets: download with ml/download_datasets.sh, do not commit
+data/external/
+# Backend runtime files
+backend/glyco.db
+backend/.env
+.env
+.env.local
+.env.*.local

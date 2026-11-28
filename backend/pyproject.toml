@@ -1,0 +1,29 @@
+[project]
+name = "glyco-backend"
+version = "0.1.0"
+description = "Glucose forecasting backend: LibreLinkUp ingestion, forecasts, alerts, Mo messages, meal photos, doctor report"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    # models are pickled with this exact version: retrain if you change it
+    "scikit-learn==1.9.1",
+    "joblib>=1.4",
+    "pylibrelinkup>=0.11",
+    "anthropic>=2.14",
+    "python-multipart>=0.0.9",
+    "python-dotenv>=1.0",
+    "claude-agent-sdk>=0.2.189",
+    "pillow>=13.0.0",
+    "rapidfuzz>=3.14.6",
+]
+
+[project.optional-dependencies]
+train = ["pyarrow>=15", "matplotlib>=3.8"]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", ".."]  # ".." makes the repo-root `meal` package importable

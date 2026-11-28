@@ -1,0 +1,11 @@
+# Build context = repo root (backend/Dockerfile). Send only what the API image needs:
+# never the datasets, the private data or the .env files.
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/glyco
+!backend/models
+!backend/demo_data
+!meal
+**/__pycache__
+meal/data/private
