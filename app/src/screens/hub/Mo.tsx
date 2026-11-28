@@ -3,17 +3,15 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ChatMsg, Nav } from '../../store';
 import { FONT, Img } from '../../ui';
 import { IMG, MO_ANSWERS, MO_DEFAULT, USER } from '../../data';
+import { chat } from '../../api';
 
-const Q210 = 'C’est grave si je monte à 210 ?';
 const BELL = 'Je te préviens si ça ne redescend pas.';
 const BOLD = 'Non, pas sur un pic court après un repas.';
 
-const SEED: ChatMsg[] = [
-  { from: 'mo', text: `Salut ${USER.firstName} ! Je vois que tu montes après tes penne. Une question là-dessus, ou sur autre chose ?` },
-  { from: 'me', text: Q210 },
-  { from: 'mo', text: MO_ANSWERS[Q210] },
+// Premier message : ce que Mo dit de la courbe en ce moment (backend), puis la porte ouverte.
+const seed = (headline?: string): ChatMsg[] => [
+  { from: 'mo', text: `Salut ${USER.firstName} ! ${headline ?? 'Je regarde ta courbe.'} Une question là-dessus, ou sur autre chose ?` },
 ];
-const SEED_TEXTS = new Set(SEED.map((m) => m.text));
 
 // Suggestions : libellé affiché → question envoyée à Mo
 const CHIPS = [
@@ -26,27 +24,15 @@ const answerFor = (text: string) => {
   return MO_ANSWERS[chip ? chip.q : text] ?? MO_DEFAULT;
 };
 
-// Real Mo: backend /users/{id}/chat (Claude + live glucose). Scripted answers stay as fallback
-// so the demo keeps working if the backend is down.
-// '/api' goes through the Vite proxy (vite.config.ts); set VITE_API_URL for a deployed backend
-const API_URL = import.meta.env.VITE_API_URL ?? '/api';
-const MO_USER = import.meta.env.VITE_MO_USER ?? 'me';
-const CHAT_TIMEOUT_MS = 30_000;
-const BUBBLE_DELAY_MS = 700; // pause between Mo's bubbles, like someone typing
-
+// Vrai Mo : le backend répond avec Claude et la glycémie en direct. Les réponses écrites d'avance restent en
+// secours, pour que la démo marche même si le backend ou Claude ne répond pas.
+// Mo answers in several short bubbles (like the real Mo), shown one after the other
+const BUBBLE_DELAY_MS = 700;
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
-
-async function askMo(history: ChatMsg[]): Promise<string[]> {
-  const res = await fetch(`${API_URL}/users/${MO_USER}/chat`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ messages: history, first_name: USER.firstName }),
-    signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`chat ${res.status}`);
-  const data: { reply: string; bubbles?: string[] } = await res.json();
-  return data.bubbles?.length ? data.bubbles : [data.reply];
-}
+const askMo = async (userId: string, history: ChatMsg[]): Promise<string[]> => {
+  const res = await chat.send(userId, history, USER.firstName);
+  return res.bubbles?.length ? res.bubbles : [res.reply];
+};
 
 const moBubble: CSSProperties = {
   backgroundColor: '#F1F1FE', borderBottomLeftRadius: '6px', borderBottomRightRadius: '20px', borderTopLeftRadius: '20px', borderTopRightRadius: '20px',
@@ -116,6 +102,7 @@ function Typing() {
 type SpeechRec = { lang: string; interimResults: boolean; onresult: (e: any) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void };
 
 export default function Mo({ nav }: { nav: Nav }) {
+  const SEED = seed(nav.state.status?.mo.message);
   const msgs = nav.state.chat.length ? nav.state.chat : SEED;
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState('');
@@ -141,11 +128,11 @@ export default function Mo({ nav }: { nav: Nav }) {
     const next: ChatMsg[] = [...base, { from: 'me', text: t }];
     nav.set({ chat: next });
     setTyping(true);
-    // The scripted SEED exchange is not sent: Mo would treat its made-up numbers as real
-    const history = next.filter((m) => !SEED_TEXTS.has(m.text));
+    // le message d'accueil n'est pas envoyé : la conversation envoyée commence par la première question
+    const history = next.slice(next.findIndex((m) => m.from === 'me'));
     let bubbles: string[];
     try {
-      bubbles = await askMo(history);
+      bubbles = await askMo(nav.state.connection?.userId ?? 'me', history);
     } catch (err) {
       console.warn('[Mo] chat backend unreachable, scripted answer used:', err);
       nav.toast('Mo est hors ligne : réponse de secours');

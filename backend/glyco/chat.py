@@ -173,6 +173,11 @@ class MoChat:
             except anthropic.APIStatusError as e:
                 log.error("Claude API error %s: %s", e.status_code, e.message)
                 raise ChatUnavailable(f"Claude a répondu une erreur ({e.status_code}).") from e
+            except TypeError as e:  # no ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN: the SDK fails before sending
+                if "authentication" not in str(e):
+                    raise
+                log.error("Mo chat: no Claude credentials (ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN in .env)")
+                raise ChatUnavailable("Je n'ai pas encore accès à Claude sur ce serveur (clé manquante dans .env).") from e
 
             if resp.stop_reason != "tool_use":
                 text = "".join(b.text for b in resp.content if b.type == "text").strip()

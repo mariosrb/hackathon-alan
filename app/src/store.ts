@@ -1,4 +1,4 @@
-import { DETECTED_FOODS, MEALS_TODAY, type Meal } from './data';
+import type { ConfirmResult, MealDraft, Status } from './api';
 
 // Liste de tous les écrans de l'app, dans l'ordre du parcours.
 export type Screen =
@@ -10,7 +10,7 @@ export type Screen =
   | 'q-quotidien' // 5 · Ton quotidien
   | 'q-capteur' // 6 · Ton capteur
   | 'capteur-choix' // 7 · Choisir son capteur
-  | 'capteur-connexion' // 8 · Connexion en cours
+  | 'capteur-connexion' // 8 · Connexion en cours (appelle le backend)
   | 'capteur-ok' // 9 · C'est connecté
   | 'photo' // 10 · Appareil photo
   | 'photo-confirm' // 11 · Mo confirme le repas
@@ -19,8 +19,9 @@ export type Screen =
 
 export type HubTab = 'aujourdhui' | 'parcours' | 'repas' | 'mo';
 
-export type Food = { id: string; name: string; qty: number; unit: string };
 export type ChatMsg = { from: 'mo' | 'me'; text: string };
+
+export type Connection = { userId: string; mode: 'live' | 'demo'; source: string; hoursOfData: number };
 
 export type AppState = {
   onboarded: boolean;
@@ -28,9 +29,13 @@ export type AppState = {
   sensor: 'libre' | 'dexcom';
   alertsOn: boolean;
   hubTab: HubTab;
-  photoUrl?: string; // photo prise par l'utilisateur (sinon photo d'exemple)
-  foods: Food[];
-  meals: Meal[];
+  // Données du backend
+  connection?: Connection; // capteur connecté (réel ou démo) : la personne suivie
+  status?: Status; // dernier état reçu (glycémie, prévision, Mo), partagé par les écrans
+  photoUrl?: string; // photo en cours d'analyse (URL locale)
+  draft?: MealDraft; // repas en cours de correction (écrans 10-11)
+  lastMeal?: ConfirmResult; // dernier repas confirmé (écran 12)
+  photos: Record<string, string>; // photo locale de chaque repas confirmé (le backend ne garde pas les photos)
   chat: ChatMsg[];
 };
 
@@ -40,8 +45,7 @@ export const initialState: AppState = {
   sensor: 'libre',
   alertsOn: true,
   hubTab: 'aujourdhui',
-  foods: DETECTED_FOODS.map((f) => ({ ...f })),
-  meals: MEALS_TODAY,
+  photos: {},
   chat: [],
 };
 

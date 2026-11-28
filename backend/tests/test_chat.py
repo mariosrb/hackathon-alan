@@ -90,3 +90,14 @@ def test_chat_errors(setup):
     assert c.post("/users/nobody/chat", json={"messages": [{"from": "me", "text": "hey"}]}).status_code == 404
     assert c.post("/users/u1/chat", json={"messages": [{"from": "mo", "text": "hey"}]}).status_code == 422
     assert c.post("/users/u1/chat", json={"messages": []}).status_code == 422
+
+
+def test_chat_without_claude_credentials(setup, monkeypatch):
+    c, app, service = setup
+    for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    import anthropic
+    app.state.chat = MoChat(service, client=anthropic.Anthropic(api_key=None, auth_token=None))
+    r = c.post("/users/u1/chat", json={"messages": [{"from": "me", "text": "ça va ?"}]})
+    assert r.status_code == 502  # the app falls back to its scripted answers
+    assert "Claude" in r.json()["detail"]

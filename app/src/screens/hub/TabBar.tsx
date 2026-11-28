@@ -52,7 +52,7 @@ export default function TabBar({ nav }: { nav: Nav }) {
       <button
         className="tap"
         aria-label="Photographier un repas"
-        onClick={() => { nav.set({ photoUrl: undefined }); nav.go('photo'); }}
+        onClick={() => { nav.set({ photoUrl: undefined, draft: undefined }); nav.go('photo'); }}
         style={{
           alignItems: 'center', backgroundColor: '#5B5BF0', borderColor: '#FFFFFF', borderRadius: '999px', borderStyle: 'solid', borderWidth: '4px',
           boxShadow: '#5B5BF0B3 0px 10px 22px -8px', display: 'flex', flexShrink: 0, height: '62px', justifyContent: 'center', marginTop: '-26px', width: '62px',

@@ -1,5 +1,7 @@
 # Portage iOS — guide pour reprendre ce prototype
 
+> **Mise à jour.** Une app iOS existe déjà : le même code React, emballé par Capacitor (`app/ios/`, `npm run ios`) et branché sur le vrai backend. Voir [README.md](README.md). Ce guide reste valable si vous voulez une version Swift/SwiftUI réécrite à l'identique.
+
 Ce dossier `app/` est la **référence visuelle et fonctionnelle validée** de la fonctionnalité « Mon diabète » dans l'app Alan.
 Le but : la refaire en app iOS native (Swift/SwiftUI ou React Native, au choix) **à l'identique**.
 

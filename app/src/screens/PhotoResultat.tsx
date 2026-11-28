@@ -1,18 +1,13 @@
 // 12 · Résultat repas + diabète (Paper 10C-1)
 import type { CSSProperties } from 'react';
-import type { Food, ScreenProps } from '../store';
+import type { ScreenProps } from '../store';
 import { FONT, Img, PrimaryButton, ScreenRoot, StatusBar, TopBar } from '../ui';
 import { IMG } from '../data';
-
-// Glucides par gramme (à remplacer par une vraie table nutritionnelle)
-const CARBS_PER_G: Record<string, number> = { penne: 0.31, bolo: 0.08, parm: 0 };
-// Calage pour que le repas par défaut donne ≈ 82 g comme dans la maquette
-const OFFSET = 4.2;
-
-export function computeCarbs(foods: Food[]) {
-  const raw = foods.reduce((sum, f) => sum + f.qty * (CARBS_PER_G[f.id] ?? 0.05), 0);
-  return Math.round(raw + OFFSET);
-}
+import { glyco } from '../api';
+import GlucoseChart from '../components/GlucoseChart';
+import { usePolling } from '../hooks/usePolling';
+import { approxGrams, sumKnown } from '../lib/meals';
+import { hm } from '../lib/time';
 
 const tile: CSSProperties = {
   backgroundColor: '#FAFAFE', borderColor: '#EEF0F7', borderRadius: '20px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', flexBasis: '0%',
@@ -26,76 +21,86 @@ const emoji: CSSProperties = { color: '#000000', fontFamily: '"Inter", system-ui
 const tipText: CSSProperties = { color: '#2B2B3A', flexBasis: '0%', flexGrow: 1, fontFamily: FONT, fontSize: '14px', lineHeight: '19px' };
 
 export default function PhotoResultat({ nav }: ScreenProps) {
-  const { foods, photoUrl } = nav.state;
-  const photo = photoUrl ?? IMG.pasta;
-  const carbs = computeCarbs(foods);
+  const { lastMeal, photos, connection } = nav.state;
+  const meal = lastMeal?.meal;
+  const photo = meal ? photos[meal.id] : undefined;
+  const fc = lastMeal?.forecast;
+  const peak = lastMeal?.predicted_peak;
+  const items = meal?.items ?? [];
+  const fat = sumKnown(items, 'fat_g');
+  const protein = sumKnown(items, 'protein_g');
+  const kcal = sumKnown(items, 'kcal');
+  const userId = connection?.userId;
+  const { data: glucose } = usePolling(() => (userId ? glyco.glucose(userId, 1) : null), 600000, userId);
+  const when = meal?.eaten_at ? hm(meal.eaten_at.slice(0, 19)) : '';
+  const known = fc?.inputs?.personal_profile;
 
   const watch = () => {
-    nav.set((s) =>
-      s.meals.some((m) => m.id === 'dej')
-        ? {}
-        : {
-            meals: [
-              ...s.meals,
-              { id: 'dej', label: 'Déjeuner', time: '12h30', detail: 'Penne bolognaise', carbs, photo, predicted: '~210 vers 13h30', status: 'en-cours' },
-            ],
-          },
-    );
     nav.toast('C’est noté, je surveille ta courbe');
     nav.set({ hubTab: 'aujourdhui' });
     nav.go('hub');
   };
+
+  if (!meal) {
+    return (
+      <ScreenRoot>
+        <StatusBar />
+        <TopBar title="Mon repas" onBack={() => nav.back()} />
+        <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '16px', padding: '40px 30px', textAlign: 'center' }}>Aucun repas confirmé pour l’instant.</div>
+      </ScreenRoot>
+    );
+  }
 
   return (
     <ScreenRoot>
       <StatusBar />
       <TopBar title="Mon repas" onBack={() => nav.back()} />
       <div className="rise" style={{ alignItems: 'center', display: 'flex', gap: '12px', paddingInline: '18px', paddingTop: '8px' }}>
-        <div style={{ backgroundImage: `url(${photo})`, backgroundPosition: '50%', backgroundSize: 'cover', borderRadius: '16px', flexShrink: 0, height: '52px', width: '52px' }} />
+        {photo ? (
+          <div style={{ backgroundImage: `url(${photo})`, backgroundPosition: '50%', backgroundSize: 'cover', borderRadius: '16px', flexShrink: 0, height: '52px', width: '52px' }} />
+        ) : (
+          <Img src={IMG.moAvatar} w={52} h={52} />
+        )}
         <div style={{ display: 'flex', flexBasis: '0%', flexDirection: 'column', flexGrow: 1, gap: '2px' }}>
-          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '19px', fontWeight: 800, lineHeight: '24px' }}>Penne bolognaise</div>
-          <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>Midi · environ 650 kcal</div>
+          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '19px', fontWeight: 800, lineHeight: '24px' }}>{meal.dish_name}</div>
+          <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>
+            {when}{kcal.value ? ` · environ ${Math.round(kcal.value / 10) * 10} kcal` : ''}
+          </div>
         </div>
       </div>
       <div className="rise" style={{ '--i': 1, display: 'flex', gap: '8px', paddingInline: '15px', paddingTop: '16px' } as CSSProperties}>
         <div style={{ backgroundColor: '#5B5BF0', borderRadius: '20px', display: 'flex', flexBasis: '0%', flexDirection: 'column', flexGrow: 1.35, gap: '2px', paddingBlock: '12px', paddingInline: '14px' }}>
           <div style={{ color: '#DCDCFF', fontFamily: FONT, fontSize: '13px', fontWeight: 600, lineHeight: '16px' }}>Glucides</div>
-          <div style={{ color: '#FFFFFF', fontFamily: FONT, fontSize: '28px', fontWeight: 800, lineHeight: '34px' }}>≈ {carbs} g</div>
+          <div style={{ color: '#FFFFFF', fontFamily: FONT, fontSize: '28px', fontWeight: 800, lineHeight: '34px' }}>≈ {Math.round(meal.totals.carbs_g)} g</div>
           <div style={{ color: '#DCDCFF', fontFamily: FONT, fontSize: '11px', fontWeight: 600, lineHeight: '14px' }}>Le chiffre clé</div>
         </div>
         <div style={tile}>
           <div style={tileLabel}>Lipides</div>
-          <div style={tileValue}>22 g</div>
+          <div style={tileValue}>{approxGrams(fat)}</div>
         </div>
         <div style={tile}>
           <div style={tileLabel}>Protéines</div>
-          <div style={tileValue}>30 g</div>
+          <div style={tileValue}>{approxGrams(protein)}</div>
         </div>
       </div>
       <div className="rise" style={{ '--i': 2, backgroundColor: '#FAFAFE', borderColor: '#EEF0F7', borderRadius: '22px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', flexDirection: 'column', gap: '8px', marginLeft: '15px', marginRight: '15px', marginTop: '10px', paddingBottom: '10px', paddingInline: '16px', paddingTop: '14px' } as CSSProperties}>
         <div style={{ alignItems: 'center', display: 'flex', justifyContent: 'space-between' }}>
           <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '18px' }}>Effet sur ta glycémie</div>
           <div style={{ backgroundColor: '#FFF1E6', borderRadius: '999px', paddingBlock: '4px', paddingInline: '10px' }}>
-            <div style={{ color: '#C2621F', fontFamily: FONT, fontSize: '12px', fontWeight: 700, lineHeight: '16px' }}>Pic vers 13h30</div>
+            <div style={{ color: '#C2621F', fontFamily: FONT, fontSize: '12px', fontWeight: 700, lineHeight: '16px' }}>
+              {peak?.glucose_mgdl && peak.time ? `Pic ~${peak.glucose_mgdl} vers ${hm(peak.time)}` : 'Pas de pic prévu'}
+            </div>
           </div>
         </div>
-        <svg className="draw" width="326" height="118" viewBox="0 0 326 118" style={{ display: 'inline-block', flexShrink: 0 }}>
-          <rect x="0" y="40" width="326" height="40" rx="8" fill="#EEEEFE" />
-          <path d="M60 62 C90 54 110 22 140 14 C170 8 190 30 220 46 C250 60 280 66 320 64 L320 84 C280 88 250 84 220 74 C190 62 170 44 140 42 C110 42 90 62 60 62 Z" fill="#5B5BF0" style={{ opacity: 0.14 }} />
-          <path d="M0 64 C20 63 40 62 60 62" fill="none" stroke="#5B5BF0" strokeWidth="3.5" strokeLinecap="round" />
-          {/* Le tracé « main » anime un masque, pour garder les pointillés de la prédiction */}
-          <mask id="pred-draw" maskUnits="userSpaceOnUse" x="0" y="0" width="326" height="118">
-            <path className="main" d="M60 62 C90 58 110 32 140 28 C170 26 190 42 220 58 C250 70 280 74 320 74" fill="none" stroke="#FFFFFF" strokeWidth="8" strokeLinecap="round" />
-          </mask>
-          <path mask="url(#pred-draw)" d="M60 62 C90 58 110 32 140 28 C170 26 190 42 220 58 C250 70 280 74 320 74" fill="none" stroke="#5B5BF0" strokeWidth="3" strokeLinecap="round" strokeDasharray="7 7" />
-          <circle cx="60" cy="62" r="6" fill="#5B5BF0" stroke="#FFFFFF" strokeWidth="3" />
-          <text x="44" y="112" fontFamily="Nunito Sans" fontSize="11" fontWeight="700" fill="#2B2B3A">Maintenant</text>
-          <text x="128" y="112" fontFamily="Nunito Sans" fontSize="11" fill="#8A8DA8">+1 h</text>
-          <text x="210" y="112" fontFamily="Nunito Sans" fontSize="11" fill="#8A8DA8">+2 h</text>
-          <text x="296" y="112" fontFamily="Nunito Sans" fontSize="11" fill="#8A8DA8">+3 h</text>
-        </svg>
+        {fc?.status === 'ok' && glucose ? (
+          <GlucoseChart readings={glucose.readings} now={fc.current?.time ?? glucose.now} curve={fc.curve} pastHours={0.75} height={118} />
+        ) : (
+          <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '13px', padding: '8px 0' }}>{fc?.message ?? 'Je calcule ta courbe…'}</div>
+        )}
         <div style={{ color: '#7A7D96', fontFamily: FONT, fontSize: '12px', lineHeight: '17px' }}>
-          Estimation large : je n’ai que 6 h de données sur toi. Elle s’affine chaque jour.
+          {known
+            ? 'Prévision calculée sur ta courbe et ce repas. La bande montre où tu devrais être, 8 fois sur 10.'
+            : 'Estimation large : je te connais depuis peu. Elle s’affine chaque jour.'}
         </div>
       </div>
       <div className="rise" style={{ '--i': 3, display: 'flex', flexDirection: 'column', gap: '8px', paddingInline: '15px', paddingTop: '12px' } as CSSProperties}>

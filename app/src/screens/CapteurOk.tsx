@@ -1,8 +1,12 @@
 // 9 · C'est connecté (Paper WB-1)
-import type { CSSProperties } from 'react';
+import { Fragment, type CSSProperties } from 'react';
 import type { ScreenProps } from '../store';
 import { Chevron, FONT, Img, PrimaryButton, ScreenRoot, StatusBar, TopBar } from '../ui';
 import { IMG } from '../data';
+import { glyco } from '../api';
+import GlucoseChart from '../components/GlucoseChart';
+import { usePolling } from '../hooks/usePolling';
+import { explainRecent } from '../lib/insights';
 
 const numBadge: CSSProperties = { alignItems: 'center', backgroundColor: '#5B5BF0', borderRadius: '999px', display: 'flex', flexShrink: 0, height: '20px', justifyContent: 'center', width: '20px' };
 const numText: CSSProperties = { color: '#FFFFFF', fontFamily: FONT, fontSize: '11px', fontWeight: 800, lineHeight: '14px' };
@@ -11,6 +15,14 @@ const iconBox: CSSProperties = { alignItems: 'center', backgroundColor: '#EEEEFE
 
 export default function CapteurOk({ nav }: ScreenProps) {
   const on = nav.state.alertsOn;
+  const { connection, status } = nav.state;
+  const userId = connection?.userId;
+  const hours = Math.min(6, Math.max(1, Math.round(connection?.hoursOfData ?? 6)));
+  const { data: glucose } = usePolling(() => (userId ? glyco.glucose(userId, hours) : null), 60000, userId);
+  const readings = glucose?.readings ?? [];
+  const insights = explainRecent(readings);
+  const current = status?.forecast.current;
+  const got = (connection?.hoursOfData ?? 0) >= 1 ? `J’ai récupéré tes ${hours} dernières heures.` : 'J’ai récupéré tes premières mesures.';
   return (
     <ScreenRoot>
       <StatusBar />
@@ -22,45 +34,34 @@ export default function CapteurOk({ nav }: ScreenProps) {
           </svg>
         </div>
         <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '22px', fontWeight: 700, lineHeight: '28px', textAlign: 'center' }}>C’est connecté !</div>
-        <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '15px', lineHeight: '18px', textAlign: 'center' }}>J’ai récupéré tes 6 dernières heures.</div>
+        <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '15px', lineHeight: '18px', textAlign: 'center' }}>{got}</div>
       </div>
       <div className="rise" style={{ '--i': 1, backgroundColor: '#FAFAFE', borderColor: '#EEF0F7', borderRadius: '24px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', flexDirection: 'column', gap: '8px', marginLeft: '15px', marginRight: '15px', marginTop: '14px', paddingBlock: '14px', paddingInline: '16px' } as CSSProperties}>
         <div style={{ alignItems: 'baseline', display: 'flex', justifyContent: 'space-between' }}>
-          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '18px' }}>Ta matinée, expliquée</div>
-          <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>
-            <span style={{ color: '#2B2B3A', fontWeight: 800 }}>132</span> mg/dL · stable
-          </div>
+          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '18px' }}>Tes dernières heures</div>
+          {current && (
+            <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>
+              <span style={{ color: '#2B2B3A', fontWeight: 800 }}>{current.glucose_mgdl}</span> mg/dL · {status?.forecast.trend?.label ?? ''}
+            </div>
+          )}
         </div>
-        <svg className="draw" width="326" height="104" viewBox="0 0 326 104" style={{ display: 'inline-block', flexShrink: 0 }}>
-          <rect x="0" y="34" width="326" height="40" rx="8" fill="#EEEEFE" />
-          <path className="main" d="M0 62 C20 61 40 58 60 56 C80 54 92 18 112 14 C132 10 144 34 160 50 C176 62 196 62 220 60 C240 58 270 56 300 54" fill="none" stroke="#5B5BF0" strokeWidth="3.5" strokeLinecap="round" />
-          <path d="M300 54 C310 54 318 55 326 55" fill="none" stroke="#5B5BF0" strokeWidth="3" strokeLinecap="round" strokeDasharray="5 5" />
-          <circle cx="300" cy="54" r="5.5" fill="#5B5BF0" stroke="#FFFFFF" strokeWidth="3" />
-          <circle cx="112" cy="14" r="11" fill="#5B5BF0" />
-          <text x="108.5" y="18.5" fontFamily="Nunito Sans" fontSize="12" fontWeight="800" fill="#FFFFFF">1</text>
-          <circle cx="186" cy="62" r="11" fill="#5B5BF0" />
-          <text x="182.5" y="66.5" fontFamily="Nunito Sans" fontSize="12" fontWeight="800" fill="#FFFFFF">2</text>
-          <text x="0" y="100" fontFamily="Nunito Sans" fontSize="11" fill="#8A8DA8">6h</text>
-          <text x="100" y="100" fontFamily="Nunito Sans" fontSize="11" fill="#8A8DA8">8h</text>
-          <text x="200" y="100" fontFamily="Nunito Sans" fontSize="11" fill="#8A8DA8">10h</text>
-          <text x="286" y="100" fontFamily="Nunito Sans" fontSize="11" fill="#8A8DA8">12h</text>
-        </svg>
-        <div style={{ alignItems: 'start', display: 'flex', gap: '10px' }}>
-          <div style={numBadge}><div style={numText}>1</div></div>
-          <div style={bodyText}>
-            <span style={{ fontWeight: 700 }}>8h, ton petit-déj</span> t’a fait monter à 185. C’est normal après un repas.
-          </div>
-        </div>
-        <div style={{ alignItems: 'start', display: 'flex', gap: '10px' }}>
-          <div style={numBadge}><div style={numText}>2</div></div>
-          <div style={bodyText}>
-            <span style={{ fontWeight: 700 }}>Vers 10h, tu es revenu dans ta zone</span>, et tu y es depuis. C’est exactement ce qu’on veut.
-          </div>
-        </div>
+        {glucose && (
+          <GlucoseChart readings={readings} now={glucose.now} pastHours={hours} marks={insights.map((it, k) => ({ time: it.time, label: String(k + 1) }))} />
+        )}
+        {insights.map((it, k) => (
+          <Fragment key={k}>
+            <div style={{ alignItems: 'start', display: 'flex', gap: '10px' }}>
+              <div style={numBadge}><div style={numText}>{k + 1}</div></div>
+              <div style={bodyText}>
+                <span style={{ fontWeight: 700 }}>{it.bold}</span>{it.text}
+              </div>
+            </div>
+          </Fragment>
+        ))}
       </div>
       <div className="rise" style={{ '--i': 2, alignItems: 'center', backgroundColor: '#F1F1FE', borderRadius: '20px', display: 'flex', gap: '10px', marginLeft: '15px', marginRight: '15px', marginTop: '10px', paddingBlock: '12px', paddingInline: '14px' } as CSSProperties}>
         <Img src={IMG.moAvatar} w={36} h={36} />
-        <div style={{ ...bodyText, flexBasis: '0%', flexGrow: 1 }}>Jusqu’au déjeuner, tu devrais rester stable. Rien à faire pour l’instant.</div>
+        <div style={{ ...bodyText, flexBasis: '0%', flexGrow: 1 }}>{status?.mo.message ?? 'Je regarde ta courbe…'}</div>
       </div>
       <div className="rise" style={{ '--i': 3, borderColor: '#EEF0F7', borderRadius: '20px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', flexDirection: 'column', marginLeft: '15px', marginRight: '15px', marginTop: '10px', paddingBlock: '2px', paddingInline: '14px' } as CSSProperties}>
         <button

@@ -16,6 +16,9 @@ input { font: inherit; }
   transform-origin: top left;
   box-shadow: 0 0 0 12px #16161c, 0 40px 80px -20px rgba(20, 20, 40, 0.45);
 }
+/* Téléphone ou app iOS : plein écran, sans cadre */
+.stage.bare { padding: 0; gap: 0; background: #ffffff; }
+.phone.bare { border-radius: 0; box-shadow: none; }
 .notch { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 120px; height: 34px; border-radius: 20px; background: #000; z-index: 100; pointer-events: none; }
 
 /* ---------- Écran ---------- */
