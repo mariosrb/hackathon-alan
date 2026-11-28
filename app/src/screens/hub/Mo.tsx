@@ -129,7 +129,8 @@ export default function Mo({ nav }: { nav: Nav }) {
     nav.set({ chat: next });
     setTyping(true);
     // le message d'accueil n'est pas envoyé : la conversation envoyée commence par la première question
-    const history = next.slice(next.findIndex((m) => m.from === 'me'));
+    // toute la conversation, y compris le message de Mo qui l'ouvre (le backend sait commencer par Mo)
+    const history = next;
     let bubbles: string[];
     try {
       bubbles = await askMo(nav.state.connection?.userId ?? 'me', history);

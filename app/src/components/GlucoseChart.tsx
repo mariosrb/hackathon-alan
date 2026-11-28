@@ -52,7 +52,7 @@ export default function GlucoseChart({
 
   // échelle fixe, élargie par paliers seulement si la glycémie dépasse vraiment
   const peak = Math.max(0, ...past.map((r) => r.glucose_mgdl), ...future.map((p) => p.median));
-  const yMax = calm ? (peak > 260 ? 320 : 220) : peak > 340 ? 400 : peak > 290 ? 350 : peak > 240 ? 300 : 250;
+  const yMax = calm ? (peak > 260 ? 320 : peak > 192 ? 260 : 200) : peak > 340 ? 400 : peak > 290 ? 350 : peak > 240 ? 300 : 250;
   const yMin = calm ? 50 : 40;
   const plotW = calm ? width : width - AXIS_W;
   const top = 8;

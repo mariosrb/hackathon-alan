@@ -8,7 +8,7 @@ import { IMG } from '../../data';
 import { glyco, type Signal, type Status } from '../../api';
 import GlucoseChart from '../../components/GlucoseChart';
 import { usePolling } from '../../hooks/usePolling';
-import { isMeal } from '../../lib/meals';
+import { isMeal, mealEmoji } from '../../lib/meals';
 import { hm, ms } from '../../lib/time';
 import type { Forecast, MealOutcome } from '../../api';
 import { suggestedTopic } from '../../lib/guide';
@@ -49,9 +49,17 @@ const ALERTS: Record<string, { mo: string; action: string }> = {
   high_coming: { mo: 'Ça monte un peu fort. Un verre d’eau et quelques pas peuvent aider.', action: 'Je te préviens quand ça redescend.' },
   high_persistent: { mo: 'Tu es haut depuis un moment. Ça arrive, on regarde ensemble ce qui peut l’expliquer.', action: 'Si ça dure, parles-en à ton médecin.' },
 };
-// Les blocs sous la courbe gardent les couleurs fixes de l'app : seul le haut (Mo, chiffre, courbe) suit l'humeur
-const fixedCard: CSSProperties = { backgroundColor: '#FAFAFE', border: '1px solid #EEF0F7', borderRadius: '20px', display: 'flex', padding: '14px 16px' };
-const sectionLabel: CSSProperties = { color: '#8A8DA8', fontFamily: FONT, fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', lineHeight: '16px', textTransform: 'uppercase' };
+// Styles de l'accueil d'Alan (mêmes valeurs que screens/Today.tsx). Seul le haut (Mo, chiffre, courbe) suit
+// l'humeur ; les blocs en dessous gardent ces couleurs fixes.
+const row: CSSProperties = {
+  alignItems: 'center', backgroundColor: '#FBFBFE', borderColor: '#EEF0F7', borderRadius: '20px', borderStyle: 'solid', borderWidth: '1px',
+  display: 'flex', flexShrink: 0, gap: '14px', height: '62px', paddingLeft: '14px', paddingRight: '16px', width: '100%',
+};
+const rowEmoji: CSSProperties = { color: '#000000', flexShrink: 0, fontFamily: '"Inter", system-ui, sans-serif', fontSize: '26px', lineHeight: '32px', textAlign: 'center', width: '32px' };
+const rowTitle: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '17px', fontWeight: 600, lineHeight: '22px' };
+const rowSub: CSSProperties = { color: '#6B6E85', fontFamily: FONT, fontSize: '14px', lineHeight: '19px' };
+const sectionTitle: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '20px', fontWeight: 700, lineHeight: '26px', paddingInline: '4px' };
+const whiteCard: CSSProperties = { backgroundColor: '#FFFFFF', border: '1px solid #EEF0F7', borderRadius: '24px', boxShadow: '#1E1E3C1F 0px 10px 24px -16px' };
 
 export default function Aujourdhui({ nav }: { nav: Nav }) {
   const conn = nav.state.connection;
@@ -113,55 +121,78 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
     : typo(story.data?.cards[0]?.text ?? s.mo.message);
   const hasNow = !!signal || !!digesting;
 
+  // Toucher ce que dit Mo ouvre la conversation, avec son message en premier
+  const talkToMo = () => nav.set({ chat: [{ from: 'mo', text: moSays }], hubTab: 'mo' });
+  const alertEmoji = signal ? (signal.kind.includes('high') ? '📈' : '🍬') : '';
+
   return (
     <div className="hub-scroll" style={{ flex: '1 1 0%', minHeight: 0, overflowX: 'hidden', overflowY: 'auto', paddingBottom: '120px' }}>
-      <div
-        className="rise"
-        style={{
-          backgroundColor: '#FAFAFE', borderColor: '#EEF0F7', borderRadius: '24px', borderStyle: 'solid', borderWidth: '1px', display: 'flex', flexDirection: 'column',
-          gap: '14px', marginLeft: '15px', marginRight: '15px', marginTop: '14px', padding: '16px', ['--i' as string]: 0,
-        }}
-      >
-        {/* Mo, son halo à la couleur du moment, et sa phrase. On le touche pour lui parler. */}
-        <button className="tap" onClick={() => nav.set({ hubTab: 'mo' })} aria-label="Parler à Mo" style={{ alignItems: 'center', display: 'flex', gap: '14px', textAlign: 'left' }}>
+      {/* Le héros, centré comme sur l'accueil d'Alan : Mo (halo à la couleur du moment), le chiffre, ce qu'il veut dire */}
+      <div className="rise" style={{ alignItems: 'center', display: 'flex', flexDirection: 'column', gap: '4px', paddingTop: '18px', ['--i' as string]: 0 } as CSSProperties}>
+        <button className="tap" onClick={talkToMo} aria-label="Parler à Mo" style={{ marginBottom: '10px' }}>
           <div className="mo-halo" style={{ '--aura': mood.aura } as CSSProperties}>
-            <Img src={IMG.moAvatar} w={68} h={68} />
-          </div>
-          <div style={{ backgroundColor: mood.tint, borderRadius: '18px 18px 18px 6px', color: '#2B2B3A', fontFamily: FONT, fontSize: '13.5px', lineHeight: '19px', padding: '9px 12px', transition: 'background-color 0.6s' }}>
-            {moSays}
+            <Img src={IMG.moAvatar} w={84} h={84} />
           </div>
         </button>
-
-        {/* Le chiffre, jamais seul : une phrase en mots dit ce qu'il veut dire */}
-        <button className="tap" onClick={() => nav.go('courbe')} aria-label="Voir ma courbe et ma prévision en grand" style={{ display: 'flex', flexDirection: 'column', gap: '10px', textAlign: 'left' }}>
-          <div>
-            <div style={{ alignItems: 'baseline', display: 'flex', gap: '6px' }}>
-              <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '60px', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: '64px' }}>{current?.glucose_mgdl ?? '—'}</div>
-              <div style={{ color: '#A3A6B8', fontFamily: FONT, fontSize: '13px' }}>mg/dL</div>
-            </div>
-            <div style={{ alignItems: 'center', color: mood.fg, display: 'flex', fontFamily: FONT, fontSize: '18px', fontWeight: 700, gap: '7px', lineHeight: '23px', transition: 'color 0.6s' }}>
-              <span style={{ backgroundColor: mood.fg, borderRadius: '999px', display: 'inline-block', height: '7px', width: '7px' }} />
-              {mood.phrase} {ARROWS[fc?.trend?.arrow ?? ''] ?? ''}
-            </div>
+        <button className="tap" onClick={() => nav.go('courbe')} aria-label="Voir ma courbe et ma prévision en grand" style={{ alignItems: 'center', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div style={{ alignItems: 'baseline', display: 'flex', gap: '6px' }}>
+            <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '56px', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: '60px' }}>{current?.glucose_mgdl ?? '—'}</div>
+            <div style={{ color: '#A3A6B8', fontFamily: FONT, fontSize: '14px' }}>mg/dL</div>
           </div>
-          {glucose.data ? (
-            <GlucoseChart variant="calm" zoneTint={mood.tint} readings={glucose.data.readings} now={glucose.data.now} curve={curve} height={160}
-              meals={mealList.map((m) => ({ time: m.ts, emoji: '' }))} />
-          ) : (
-            <div style={{ height: '160px' }} />
-          )}
+          <div style={{ alignItems: 'center', color: mood.fg, display: 'flex', fontFamily: FONT, fontSize: '18px', fontWeight: 700, gap: '7px', lineHeight: '23px', transition: 'color 0.6s' }}>
+            <span style={{ backgroundColor: mood.fg, borderRadius: '999px', display: 'inline-block', height: '7px', width: '7px' }} />
+            {mood.phrase} {ARROWS[fc?.trend?.arrow ?? ''] ?? ''}
+          </div>
         </button>
       </div>
 
-      {/* Un seul bloc ensuite : ce qui compte maintenant… */}
+      {/* La courbe, grande : on la touche pour la prévision détaillée */}
+      <button
+        className="tap rise"
+        onClick={() => nav.go('courbe')}
+        aria-label="Voir ma courbe et ma prévision en grand"
+        style={{ ...whiteCard, display: 'flex', flexDirection: 'column', gap: '10px', margin: '16px 15px 0', padding: '16px 14px 12px', width: 'calc(100% - 30px)', ['--i' as string]: 1 } as CSSProperties}
+      >
+        {glucose.data ? (
+          <GlucoseChart variant="calm" zoneTint={mood.tint} readings={glucose.data.readings} now={glucose.data.now} curve={curve} height={200} width={330}
+            meals={mealList.map((m) => ({ time: m.ts, emoji: '' }))} />
+        ) : (
+          <div style={{ height: '200px' }} />
+        )}
+        <div style={{ alignSelf: 'flex-end', color: '#5B5BF0', fontFamily: FONT, fontSize: '14px', fontWeight: 700 }}>Voir ma prévision ›</div>
+      </button>
+
+      {/* Ce que dit Mo : carte douce comme celles d'Alan, la mascotte qui dépasse. On la touche pour lui répondre. */}
+      <button
+        className="tap rise"
+        onClick={talkToMo}
+        style={{
+          alignItems: 'center', backgroundImage: 'linear-gradient(120deg, #EEF2FF 0%, #F3F0FF 100%)', borderRadius: '24px', boxShadow: '#5B5BF026 0px 12px 26px -16px',
+          display: 'flex', gap: '6px', margin: '14px 15px 0', minHeight: '104px', overflow: 'hidden', padding: '16px 0 16px 18px', position: 'relative', textAlign: 'left',
+          width: 'calc(100% - 30px)', ['--i' as string]: 2,
+        } as CSSProperties}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, gap: '8px', minWidth: 0, paddingRight: '78px' }}>
+          <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', fontWeight: 700, lineHeight: '21px' }}>{moSays}</div>
+          <div style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '14px', fontWeight: 600 }}>Répondre à Mo ›</div>
+        </div>
+        <img src={IMG.moWave} alt="" style={{ bottom: '-14px', position: 'absolute', right: '-10px', width: '96px' }} />
+      </button>
+
+      {/* Ce qui compte maintenant (couleurs fixes de l'app) */}
       {hasNow && (
-        <div className="rise" style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '20px 15px 0', ['--i' as string]: 1 } as CSSProperties}>
-          <div style={{ ...sectionLabel, paddingInline: '4px' }}>Maintenant</div>
+        <div className="rise" style={{ display: 'flex', flexDirection: 'column', gap: '10px', margin: '24px 15px 0', ['--i' as string]: 3 } as CSSProperties}>
+          <div style={sectionTitle}>Maintenant</div>
           {signal ? (
-            <div style={{ ...fixedCard, flexDirection: 'column', gap: '6px' }}>
-              <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '16px', fontWeight: 800, lineHeight: '21px' }}>{typo(signal.title)}</div>
-              <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', lineHeight: '20px' }}>{typo(ALERTS[signal.kind]?.action ?? signal.message)}</div>
-              <div style={{ display: 'flex', gap: '8px', paddingTop: '6px' }}>
+            <div style={{ ...row, alignItems: 'flex-start', flexDirection: 'column', gap: '10px', height: 'auto', padding: '14px 16px' }}>
+              <div style={{ alignItems: 'center', display: 'flex', gap: '14px' }}>
+                <div style={rowEmoji}>{alertEmoji}</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <div style={rowTitle}>{typo(signal.title)}</div>
+                  <div style={rowSub}>{typo(ALERTS[signal.kind]?.action ?? signal.message)}</div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', paddingLeft: '46px' }}>
                 <button className="tap" onClick={() => { setDismissed((d) => [...d, signal.kind]); nav.toast('C’est noté, je surveille avec toi'); }}
                   style={{ backgroundColor: '#5B5BF0', borderRadius: '999px', color: '#FFFFFF', fontFamily: FONT, fontSize: '14px', fontWeight: 700, padding: '8px 16px' }}>
                   C’est noté
@@ -172,12 +203,11 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
               </div>
             </div>
           ) : digesting && (
-            <button className="tap" onClick={() => nav.set({ hubTab: 'repas' })} style={{ ...fixedCard, alignItems: 'center', gap: '10px', textAlign: 'left' }}>
+            <button className="tap" onClick={() => nav.set({ hubTab: 'repas' })} style={{ ...row, height: 'auto', padding: '14px 16px 14px 14px', textAlign: 'left' }}>
+              <div style={rowEmoji}>{mealEmoji(digesting.label)}</div>
               <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, gap: '2px' }}>
-                <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '16px', fontWeight: 800, lineHeight: '21px' }}>Repas en digestion</div>
-                <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', lineHeight: '20px' }}>
-                  Pic prévu vers {hm(digesting.predicted_peak_time!)}{digesting.predicted_peak_mgdl ? `, autour de ${digesting.predicted_peak_mgdl}` : ''}. C’est normal, puis ça redescend.
-                </div>
+                <div style={rowTitle}>Repas en digestion</div>
+                <div style={rowSub}>Pic vers {hm(digesting.predicted_peak_time!)}{digesting.predicted_peak_mgdl ? `, autour de ${digesting.predicted_peak_mgdl}` : ''}. C’est normal, puis ça redescend.</div>
               </div>
               <Chevron />
             </button>
@@ -187,21 +217,23 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
 
       {/* Suggestion de voir son médecin (rare) */}
       {doctor && (
-        <div className="rise" style={{ alignItems: 'center', backgroundColor: '#FFF1E6', borderRadius: '20px', display: 'flex', gap: '10px', margin: '12px 15px 0', padding: '12px 14px', ['--i' as string]: 2 } as CSSProperties}>
+        <div className="rise" style={{ ...row, height: 'auto', margin: '12px 15px 0', padding: '14px 16px', width: 'calc(100% - 30px)', ['--i' as string]: 4 } as CSSProperties}>
+          <div style={rowEmoji}>🩺</div>
           <div style={{ color: '#2B2B3A', flexGrow: 1, fontFamily: FONT, fontSize: '14px', lineHeight: '19px' }}>
             <span style={{ fontWeight: 700 }}>{doctor.title}.</span> {doctor.message}
           </div>
-          <button className="tap" onClick={() => setDismissed((d) => [...d, doctor.kind])} aria-label="Masquer" style={{ color: '#C2621F', fontFamily: FONT, fontSize: '18px', fontWeight: 700 }}>×</button>
+          <button className="tap" onClick={() => setDismissed((d) => [...d, doctor.kind])} aria-label="Masquer" style={{ color: '#8A8DA8', fontFamily: FONT, fontSize: '18px', fontWeight: 700 }}>×</button>
         </div>
       )}
 
-      {/* … sinon, quand tout est calme, la fiche du guide du jour, sur une ligne */}
+      {/* La fiche du guide du jour, en ligne comme sur Alan */}
       {!hasNow && (
-        <div className="rise" style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '20px 15px 0', ['--i' as string]: 1 } as CSSProperties}>
-          <div style={{ ...sectionLabel, paddingInline: '4px' }}>À lire aujourd’hui</div>
-          <button className="tap" onClick={() => nav.set({ hubTab: 'parcours', guideOpen: tip.id })} style={{ alignItems: 'center', display: 'flex', gap: '12px', padding: '4px 4px', textAlign: 'left' }}>
-            <div style={{ fontSize: '20px' }}>{tip.emoji}</div>
-            <div style={{ color: '#2B2B3A', flexGrow: 1, fontFamily: FONT, fontSize: '15px', fontWeight: 600, lineHeight: '20px' }}>{tip.title} <span style={{ color: '#A3A6B8', fontWeight: 500 }}>· {tip.minutes} min</span></div>
+        <div className="rise" style={{ display: 'flex', flexDirection: 'column', gap: '10px', margin: '24px 15px 0', ['--i' as string]: 3 } as CSSProperties}>
+          <div style={sectionTitle}>À lire aujourd’hui</div>
+          <button className="tap" onClick={() => nav.set({ hubTab: 'parcours', guideOpen: tip.id })} style={{ ...row, textAlign: 'left' }}>
+            <div style={rowEmoji}>{tip.emoji}</div>
+            <div style={{ ...rowTitle, flexGrow: 1 }}>{tip.title}</div>
+            <div style={{ color: '#6B6E85', fontFamily: FONT, fontSize: '15px' }}>{tip.minutes} min</div>
             <Chevron />
           </button>
         </div>
