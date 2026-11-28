@@ -49,6 +49,8 @@ const ALERTS: Record<string, { mo: string; action: string }> = {
   high_coming: { mo: 'Ça monte un peu fort. Un verre d’eau et quelques pas peuvent aider.', action: 'Je te préviens quand ça redescend.' },
   high_persistent: { mo: 'Tu es haut depuis un moment. Ça arrive, on regarde ensemble ce qui peut l’expliquer.', action: 'Si ça dure, parles-en à ton médecin.' },
 };
+// Les blocs sous la courbe gardent les couleurs fixes de l'app : seul le haut (Mo, chiffre, courbe) suit l'humeur
+const fixedCard: CSSProperties = { backgroundColor: '#FAFAFE', border: '1px solid #EEF0F7', borderRadius: '20px', display: 'flex', padding: '14px 16px' };
 const sectionLabel: CSSProperties = { color: '#8A8DA8', fontFamily: FONT, fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', lineHeight: '16px', textTransform: 'uppercase' };
 
 export default function Aujourdhui({ nav }: { nav: Nav }) {
@@ -121,11 +123,11 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
         }}
       >
         {/* Mo, son halo à la couleur du moment, et sa phrase. On le touche pour lui parler. */}
-        <button className="tap" onClick={() => nav.set({ hubTab: 'mo' })} aria-label="Parler à Mo" style={{ alignItems: 'flex-start', display: 'flex', gap: '12px', textAlign: 'left' }}>
+        <button className="tap" onClick={() => nav.set({ hubTab: 'mo' })} aria-label="Parler à Mo" style={{ alignItems: 'center', display: 'flex', gap: '14px', textAlign: 'left' }}>
           <div className="mo-halo" style={{ '--aura': mood.aura } as CSSProperties}>
-            <Img src={IMG.moAvatar} w={46} h={46} />
+            <Img src={IMG.moAvatar} w={68} h={68} />
           </div>
-          <div style={{ backgroundColor: mood.tint, borderRadius: '18px 18px 18px 6px', color: '#2B2B3A', fontFamily: FONT, fontSize: '15px', lineHeight: '21px', padding: '10px 13px', transition: 'background-color 0.6s' }}>
+          <div style={{ backgroundColor: mood.tint, borderRadius: '18px 18px 18px 6px', color: '#2B2B3A', fontFamily: FONT, fontSize: '13.5px', lineHeight: '19px', padding: '9px 12px', transition: 'background-color 0.6s' }}>
             {moSays}
           </div>
         </button>
@@ -134,19 +136,19 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
         <button className="tap" onClick={() => nav.go('courbe')} aria-label="Voir ma courbe et ma prévision en grand" style={{ display: 'flex', flexDirection: 'column', gap: '10px', textAlign: 'left' }}>
           <div>
             <div style={{ alignItems: 'baseline', display: 'flex', gap: '6px' }}>
-              <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '52px', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: '56px' }}>{current?.glucose_mgdl ?? '—'}</div>
+              <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '60px', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: '64px' }}>{current?.glucose_mgdl ?? '—'}</div>
               <div style={{ color: '#A3A6B8', fontFamily: FONT, fontSize: '13px' }}>mg/dL</div>
             </div>
-            <div style={{ alignItems: 'center', color: mood.fg, display: 'flex', fontFamily: FONT, fontSize: '17px', fontWeight: 700, gap: '7px', lineHeight: '22px', transition: 'color 0.6s' }}>
+            <div style={{ alignItems: 'center', color: mood.fg, display: 'flex', fontFamily: FONT, fontSize: '18px', fontWeight: 700, gap: '7px', lineHeight: '23px', transition: 'color 0.6s' }}>
               <span style={{ backgroundColor: mood.fg, borderRadius: '999px', display: 'inline-block', height: '7px', width: '7px' }} />
               {mood.phrase} {ARROWS[fc?.trend?.arrow ?? ''] ?? ''}
             </div>
           </div>
           {glucose.data ? (
-            <GlucoseChart variant="calm" zoneTint={mood.tint} readings={glucose.data.readings} now={glucose.data.now} curve={curve} height={120}
+            <GlucoseChart variant="calm" zoneTint={mood.tint} readings={glucose.data.readings} now={glucose.data.now} curve={curve} height={160}
               meals={mealList.map((m) => ({ time: m.ts, emoji: '' }))} />
           ) : (
-            <div style={{ height: '120px' }} />
+            <div style={{ height: '160px' }} />
           )}
         </button>
       </div>
@@ -156,23 +158,23 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
         <div className="rise" style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '20px 15px 0', ['--i' as string]: 1 } as CSSProperties}>
           <div style={{ ...sectionLabel, paddingInline: '4px' }}>Maintenant</div>
           {signal ? (
-            <div style={{ backgroundColor: mood.tint, borderRadius: '20px', display: 'flex', flexDirection: 'column', gap: '6px', padding: '14px 16px' }}>
-              <div style={{ color: mood.fg, fontFamily: FONT, fontSize: '16px', fontWeight: 800, lineHeight: '21px' }}>{typo(signal.title)}</div>
+            <div style={{ ...fixedCard, flexDirection: 'column', gap: '6px' }}>
+              <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '16px', fontWeight: 800, lineHeight: '21px' }}>{typo(signal.title)}</div>
               <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', lineHeight: '20px' }}>{typo(ALERTS[signal.kind]?.action ?? signal.message)}</div>
               <div style={{ display: 'flex', gap: '8px', paddingTop: '6px' }}>
                 <button className="tap" onClick={() => { setDismissed((d) => [...d, signal.kind]); nav.toast('C’est noté, je surveille avec toi'); }}
-                  style={{ backgroundColor: mood.fg, borderRadius: '999px', color: '#FFFFFF', fontFamily: FONT, fontSize: '14px', fontWeight: 700, padding: '8px 16px' }}>
+                  style={{ backgroundColor: '#5B5BF0', borderRadius: '999px', color: '#FFFFFF', fontFamily: FONT, fontSize: '14px', fontWeight: 700, padding: '8px 16px' }}>
                   C’est noté
                 </button>
-                <button className="tap" onClick={() => setDismissed((d) => [...d, signal.kind])} style={{ color: mood.fg, fontFamily: FONT, fontSize: '14px', fontWeight: 600, padding: '8px 6px' }}>
+                <button className="tap" onClick={() => setDismissed((d) => [...d, signal.kind])} style={{ color: '#5B5BF0', fontFamily: FONT, fontSize: '14px', fontWeight: 600, padding: '8px 6px' }}>
                   Masquer
                 </button>
               </div>
             </div>
           ) : digesting && (
-            <button className="tap" onClick={() => nav.set({ hubTab: 'repas' })} style={{ alignItems: 'center', backgroundColor: mood.tint, borderRadius: '20px', display: 'flex', gap: '10px', padding: '14px 16px', textAlign: 'left' }}>
+            <button className="tap" onClick={() => nav.set({ hubTab: 'repas' })} style={{ ...fixedCard, alignItems: 'center', gap: '10px', textAlign: 'left' }}>
               <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, gap: '2px' }}>
-                <div style={{ color: mood.fg, fontFamily: FONT, fontSize: '16px', fontWeight: 800, lineHeight: '21px' }}>Repas en digestion</div>
+                <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '16px', fontWeight: 800, lineHeight: '21px' }}>Repas en digestion</div>
                 <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', lineHeight: '20px' }}>
                   Pic prévu vers {hm(digesting.predicted_peak_time!)}{digesting.predicted_peak_mgdl ? `, autour de ${digesting.predicted_peak_mgdl}` : ''}. C’est normal, puis ça redescend.
                 </div>
