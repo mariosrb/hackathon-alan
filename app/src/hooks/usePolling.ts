@@ -7,6 +7,7 @@ export function usePolling<T>(load: () => Promise<T> | null, intervalMs: number,
   const [error, setError] = useState<string | undefined>(undefined);
   const loadRef = useRef(load);
   loadRef.current = load;
+  const lastKey = useRef<unknown>(key);
 
   const refresh = useCallback(async () => {
     const p = loadRef.current();
@@ -20,7 +21,7 @@ export function usePolling<T>(load: () => Promise<T> | null, intervalMs: number,
   }, []);
 
   useEffect(() => {
-    setData(undefined);
+    if (lastKey.current !== key) { lastKey.current = key; setData(undefined); } // autre personne : on repart de zéro
     let stop = false;
     let timer: number | undefined;
     const tick = async () => {

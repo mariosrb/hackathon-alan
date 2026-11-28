@@ -129,3 +129,7 @@ export type DoctorState = {
   messages: DoctorMessage[];
 };
 export type DoctorShare = { share_id: string; shared_at: string; summary: DoctorSummary; team: DoctorTeam; messages: DoctorMessage[] };
+
+// Mo raconte la journée (backend/glyco/story.py) : 2-3 cartes douces qui expliquent, écrites par Claude
+export type StoryCard = { emoji: string; title: string; text: string; topic: string | null };
+export type Story = { cards: StoryCard[]; source: 'claude' | 'regles'; pending: boolean };

@@ -1,6 +1,6 @@
 // Sensor, glucose, forecast, Mo and meals list.
 import { enc, http, q } from './client';
-import type { Connection, Glucose, Health, MealOutcome, Status } from './types';
+import type { Connection, Glucose, Health, MealOutcome, Status, Story } from './types';
 
 export type ConnectOptions = {
   sensor?: 'libre' | 'dexcom';
@@ -15,4 +15,5 @@ export const glyco = {
   status: (userId: string) => http.get<Status>(`/users/${enc(userId)}/status`),
   glucose: (userId: string, hours: number) => http.get<Glucose>(`/users/${enc(userId)}/glucose${q({ hours })}`),
   meals: (userId: string, hours: number) => http.get<MealOutcome[]>(`/users/${enc(userId)}/meals${q({ hours })}`),
+  story: (userId: string) => http.get<Story>(`/users/${enc(userId)}/story`),
 };

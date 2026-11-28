@@ -7,10 +7,8 @@ import { glyco, type Signal, type Status } from '../../api';
 import GlucoseChart from '../../components/GlucoseChart';
 import { usePolling } from '../../hooks/usePolling';
 import { isMeal, mealEmoji } from '../../lib/meals';
-import { explainRecent } from '../../lib/insights';
-import { dayMessage, duration, summarize, todayOnly, type DaySummary } from '../../lib/stats';
 import { hm } from '../../lib/time';
-import type { MealOutcome } from '../../api';
+import type { MealOutcome, Story, StoryCard } from '../../api';
 import { suggestedTopic } from '../../lib/guide';
 
 const TREND_STYLE: Record<string, { bg: string; fg: string; path: string }> = {
@@ -29,7 +27,10 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
   const status = usePolling(() => (userId ? glyco.status(userId) : null), every, userId);
   const glucose = usePolling(() => (userId ? glyco.glucose(userId, 3) : null), every, userId);
   const meals = usePolling(() => (userId ? glyco.meals(userId, 12) : null), every * 3, userId);
-  const day = usePolling(() => (userId ? glyco.glucose(userId, 24) : null), 60000, userId);
+  // Mo raconte la journée : vite rafraîchi pendant que Claude écrit, puis toutes les 2 min
+  const [storyEvery, setStoryEvery] = useState(5000);
+  const story = usePolling(() => (userId ? glyco.story(userId) : null), storyEvery, userId);
+  useEffect(() => { if (story.data) setStoryEvery(story.data.pending ? 5000 : 120000); }, [story.data]);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const seen = useRef<Set<number> | null>(null);
   const { set, toast } = nav;
@@ -65,9 +66,6 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
   const in60 = fc?.status === 'ok' ? fc.curve?.find((p) => p.minutes === 60) : undefined; // si l'alerte est déjà dans la carte « Maintenant »
   const mealMarks = (meals.data ?? []).filter(isMeal).map((m) => ({ time: m.ts, emoji: mealEmoji(m.label) }));
 
-  const today = day.data ? todayOnly(day.data.readings, day.data.now) : [];
-  const summary = summarize(today);
-  const insights = explainRecent(today.length >= 3 ? today : glucose.data?.readings ?? []);
   const lastMeal = (meals.data ?? []).filter(isMeal).at(-1);
   const tip = suggestedTopic(nav.state.answers.pese, nav.state.guideRead);
 
@@ -146,21 +144,7 @@ export default function Aujourdhui({ nav }: { nav: Nav }) {
         </div>
       )}
 
-      {summary && <DayCard s={summary} idx={3} onInfo={() => nav.set({ hubTab: 'parcours', guideOpen: 'temps-cible' })} />}
-
-      {insights.length > 0 && (
-        <div className="rise" style={{ ...card, ['--i' as string]: 4 } as CSSProperties}>
-          <div style={cardTitle}>Ce que je remarque</div>
-          {insights.map((x) => (
-            <div key={x.time + x.bold} style={{ alignItems: 'start', display: 'flex', gap: '10px' }}>
-              <div style={{ backgroundColor: '#5B5BF0', borderRadius: '999px', flexShrink: 0, height: '6px', marginTop: '8px', width: '6px' }} />
-              <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '14px', lineHeight: '20px' }}>
-                <span style={{ fontWeight: 700 }}>{x.bold}</span>{x.text}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <StoryCards story={story.data} onTopic={(id) => nav.set({ hubTab: 'parcours', guideOpen: id })} />
 
       {lastMeal && <LastMealCard meal={lastMeal} photo={lastMeal.details?.id ? nav.state.photos[lastMeal.details.id] : undefined} onOpen={() => nav.set({ hubTab: 'repas' })} idx={5} />}
 
@@ -187,48 +171,48 @@ const card: CSSProperties = {
 };
 const cardTitle: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '16px', fontWeight: 800, lineHeight: '20px' };
 const small: CSSProperties = { color: '#6B6E85', fontFamily: FONT, fontSize: '12px', fontWeight: 600, lineHeight: '16px' };
-const big: CSSProperties = { color: '#2B2B3A', fontFamily: FONT, fontSize: '20px', fontWeight: 800, lineHeight: '24px' };
-const RANGE = { low: '#D9475A', in: '#4CB86A', high: '#F0A04B' };
 
-// Bilan du jour : temps dans la zone (objectif > 70 %), moyenne, plus haut, plus bas.
-function DayCard({ s, idx, onInfo }: { s: DaySummary; idx: number; onInfo: () => void }) {
+// « Mo te raconte ta journée » : des cartes douces qui expliquent à partir des données (écrites par Claude,
+// ou par des règles en attendant). Pas de statistiques : le pourquoi, et la suite.
+const TINTS = [
+  { bg: '#FFF4EA', dot: '#FFE3C8' },
+  { bg: '#F1F1FE', dot: '#E1E1FD' },
+  { bg: '#EEF8F1', dot: '#D6EFDE' },
+];
+const typo = (t: string) => t.replace(/'/g, '’');
+
+function StoryCards({ story, onTopic }: { story: Story | undefined; onTopic: (id: string) => void }) {
+  if (!story) {
+    return <div className="rise" style={{ ...card, color: '#7A7D96', fontFamily: FONT, fontSize: '14px', ['--i' as string]: 3 } as CSSProperties}>Mo regarde ta journée…</div>;
+  }
   return (
-    <div className="rise" style={{ ...card, ['--i' as string]: idx } as CSSProperties}>
-      <div style={{ alignItems: 'baseline', display: 'flex', justifyContent: 'space-between' }}>
-        <div style={cardTitle}>Ta journée <span style={{ ...small, fontWeight: 600 }}>· depuis minuit</span></div>
-        <button className="tap" onClick={onInfo} style={{ ...small, color: '#5B5BF0', fontWeight: 700 }}>C’est quoi ? ›</button>
-      </div>
-      <div style={{ alignItems: 'baseline', display: 'flex', gap: '8px' }}>
-        <div style={{ color: '#2E7D46', fontFamily: FONT, fontSize: '34px', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: '40px' }}>{s.inRangePct} %</div>
-        <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '14px', lineHeight: '18px' }}>dans ta zone · {duration(s.inRangeMinutes)}</div>
-      </div>
-      <div style={{ backgroundColor: '#ECEDF5', borderRadius: '999px', display: 'flex', height: '10px', overflow: 'hidden' }} aria-label={`${s.lowPct} % sous 70, ${s.inRangePct} % entre 70 et 180, ${s.highPct} % au-dessus de 180`}>
-        <div style={{ backgroundColor: RANGE.low, width: `${s.lowPct}%` }} />
-        <div style={{ backgroundColor: RANGE.in, width: `${s.inRangePct}%` }} />
-        <div style={{ backgroundColor: RANGE.high, width: `${s.highPct}%` }} />
-      </div>
-      <div style={{ display: 'flex', gap: '14px' }}>
-        {[['Sous 70', s.lowPct, RANGE.low], ['70-180', s.inRangePct, RANGE.in], ['Au-dessus', s.highPct, RANGE.high]].map(([label, v, c]) => (
-          <div key={label as string} style={{ alignItems: 'center', display: 'flex', gap: '5px' }}>
-            <div style={{ backgroundColor: c as string, borderRadius: '999px', height: '8px', width: '8px' }} />
-            <div style={small}>{label} · {v} %</div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', margin: '18px 15px 0' }}>
+      <div style={{ alignItems: 'center', display: 'flex', gap: '8px', paddingInline: '4px' }}>
+        <Img src={IMG.moAvatar} w={26} h={26} />
+        <div style={{ ...cardTitle, flexGrow: 1 }}>Mo te raconte ta journée</div>
+        {story.pending && (
+          <div style={{ alignItems: 'center', display: 'flex', gap: '4px' }} aria-label="Mo écrit">
+            {[0, 1, 2].map((k) => <div key={k} className="wave" style={{ backgroundColor: '#B4B6E8', borderRadius: '999px', height: '5px', width: '5px', ['--i' as string]: k } as CSSProperties} />)}
           </div>
-        ))}
+        )}
       </div>
-      <div style={{ display: 'flex', gap: '8px', paddingTop: '2px' }}>
-        {[
-          ['Moyenne', `${s.mean}`, 'mg/dL'],
-          ['Plus haut', `${s.max.glucose_mgdl}`, `à ${hm(s.max.time)}`],
-          ['Plus bas', `${s.min.glucose_mgdl}`, `à ${hm(s.min.time)}`],
-        ].map(([label, value, unit]) => (
-          <div key={label} style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', display: 'flex', flexBasis: '0%', flexDirection: 'column', flexGrow: 1, gap: '1px', padding: '10px 12px' }}>
-            <div style={small}>{label}</div>
-            <div style={big}>{value}</div>
-            <div style={small}>{unit}</div>
+      {story.cards.map((c: StoryCard, k) => {
+        const tint = TINTS[k % TINTS.length];
+        return (
+          <div key={c.title + k} className="rise" style={{ backgroundColor: tint.bg, borderRadius: '24px', display: 'flex', gap: '12px', padding: '16px', ['--i' as string]: 3 + k } as CSSProperties}>
+            <div style={{ alignItems: 'center', backgroundColor: tint.dot, borderRadius: '999px', display: 'flex', flexShrink: 0, fontSize: '20px', height: '40px', justifyContent: 'center', width: '40px' }}>{c.emoji}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <div style={{ color: '#2B2B3A', fontFamily: FONT, fontSize: '16px', fontWeight: 800, lineHeight: '21px' }}>{typo(c.title)}</div>
+              <div style={{ color: '#3A3C4E', fontFamily: FONT, fontSize: '15px', lineHeight: '22px' }}>{typo(c.text)}</div>
+              {c.topic && (
+                <button className="tap" onClick={() => onTopic(c.topic!)} style={{ alignSelf: 'start', color: '#5B5BF0', fontFamily: FONT, fontSize: '13px', fontWeight: 700, paddingTop: '2px' }}>
+                  En savoir plus ›
+                </button>
+              )}
+            </div>
           </div>
-        ))}
-      </div>
-      <div style={{ color: '#55586F', fontFamily: FONT, fontSize: '14px', lineHeight: '20px' }}>{dayMessage(s)}</div>
+        );
+      })}
     </div>
   );
 }
