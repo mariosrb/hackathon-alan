@@ -1,0 +1,7 @@
+Terms of use
+
+This dataset is provided for use within the hackathon only. Do not pass it on, publish it or
+use it for other purposes, including the training of models outside the hackathon. Delete it after the hackathon.
+
+The data is synthetic. No user in it is a real person.
+The dataset is provided as it is, without warranty of any kind.
