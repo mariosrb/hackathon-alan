@@ -10,6 +10,7 @@ Ce README sert surtout à **qui construit le module chat** : comment marche le b
 |---|---|---|
 | `backend/` | API FastAPI « Glyco » : capteur, prévision, alertes de Mo, repas, rapport médecin | [backend/README.md](backend/README.md) |
 | `meal/` | Photo de repas → aliments, grammes, glucides (table CIQUAL de l'ANSES), monté dans le backend | [meal/README.md](meal/README.md) |
+| `app/` | Prototype cliquable « Mon diabète » (React + Vite), écran de chat avec Mo | [app/README.md](app/README.md) |
 | `ml/` | Entraînement et expériences des modèles de prévision | |
 | `presentation/` | Graphiques et chiffres du pitch | [presentation/README.md](presentation/README.md) |
 

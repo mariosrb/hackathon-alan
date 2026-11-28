@@ -1,0 +1,46 @@
+/* Styles globaux. Le style des écrans est en inline (copié des maquettes Paper). */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; } /* la page ne défile jamais : tout tient dans l'iPhone */
+body { font-family: "Nunito Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; text-align: inherit; }
+input { font: inherit; }
+
+/* ---------- Toujours dans un iPhone (390×844, format des maquettes), réduit si la fenêtre est petite ---------- */
+.stage {
+  height: 100vh; height: 100dvh; display: flex; align-items: center; justify-content: center; gap: 40px; padding: 16px;
+  background: radial-gradient(circle at 25% 20%, #fbe3cc, transparent 45%), radial-gradient(circle at 80% 85%, #e2e2ff, transparent 45%), #f6f5fb;
+}
+.phone-slot { position: relative; flex-shrink: 0; }
+.phone {
+  position: absolute; width: 390px; height: 844px; border-radius: 54px; overflow: hidden; background: #fff;
+  transform-origin: top left;
+  box-shadow: 0 0 0 12px #16161c, 0 40px 80px -20px rgba(20, 20, 40, 0.45);
+}
+.notch { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 120px; height: 34px; border-radius: 20px; background: #000; z-index: 100; pointer-events: none; }
+
+/* ---------- Écran ---------- */
+.screen { position: absolute; inset: 0; overflow: hidden; animation: screen-in 0.35s cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes screen-in { from { opacity: 0; transform: translateX(18px); } }
+
+/* Retour tactile : tout ce qui est cliquable s'enfonce un peu (valeurs OpenBot) */
+.tap { cursor: pointer; transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1), background 0.2s, border-color 0.2s, opacity 0.2s; }
+.tap:active { transform: scale(0.97); }
+
+/* Animations d'arrivée */
+.rise { animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); filter: blur(3px); } }
+.pop { animation: pop 0.55s cubic-bezier(0.34, 1.45, 0.64, 1) backwards; animation-delay: calc(var(--i, 0) * 80ms); }
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } }
+.mo-up { animation: mo-up 0.7s cubic-bezier(0.34, 1.45, 0.64, 1) backwards; animation-delay: 0.15s; }
+@keyframes mo-up { from { opacity: 0; transform: translateY(60px) scale(0.7); } }
+.draw path.main { stroke-dasharray: 700; animation: draw 1.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes draw { from { stroke-dashoffset: 700; } to { stroke-dashoffset: 0; } }
+.wave { animation: wave 1.2s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 0.15s); }
+@keyframes wave { 0%, 100% { opacity: 0.15; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.25); } }
+.fill { animation: fill 2.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes fill { from { width: 0; } }
+
+.toast { position: absolute; left: 25px; right: 25px; margin-inline: auto; width: fit-content; top: 64px; padding: 10px 16px; border-radius: 14px; background: #2b2b3a; color: #fff; font-size: 14px; z-index: 90; max-width: 340px; text-align: center; animation: rise 0.3s ease; }
+.hint { max-width: 260px; font-size: 14px; line-height: 20px; color: #55586f; }
+.hint b { color: #2b2b3a; }
+@media (max-width: 900px) { .hint { display: none; } }
